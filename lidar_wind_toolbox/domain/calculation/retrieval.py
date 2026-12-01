@@ -74,7 +74,9 @@ def retrieve_array(
         if not len(consensus_result.beams):
             continue
 
-        valid = result.record_consensus(index, consensus_result)
+        result.record_consensus(index, consensus_result)
+        valid = np.isfinite(consensus_result.beams)
+
         geometry = (
             build_coordinate_matrix(consensus_result.beam_azimuth, consensus_result.beam_elevation),
         )
