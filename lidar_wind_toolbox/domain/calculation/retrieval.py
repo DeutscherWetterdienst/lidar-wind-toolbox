@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 import numpy as np
 from numpy import ndarray
+from numpy.lib._function_base_impl import _InexactTimeT
 
 from lidar_wind_toolbox.domain.models import (
     LidarScan,
@@ -165,8 +167,7 @@ def retrieve_array(
         elevation_angles, scan.range, scan.height_above_instrument
     )
     height_bounds = calculate_height_bounds(elevation_angles, scan.range_bounds)
-
-    width = 2 * scan.range * np.cos(np.deg2rad(elevation_angles))
+    width = calculate_width(elevation_angles, scan.range)
 
     result = WindRetrievalResult(
         time=grid.timestamps,
@@ -226,6 +227,10 @@ def retrieve_array(
             )
     result.finalize_quality(parameters)
     return result
+
+
+def calculate_width(elevation_angles: _InexactTimeT, radial_range: ndarray) -> Any:
+    return 2 * radial_range * np.cos(np.deg2rad(elevation_angles))
 
 
 def calculate_height_bounds(elevation_angles: ndarray, range_bounds: ndarray) -> ndarray:
