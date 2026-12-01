@@ -9,7 +9,7 @@ import numpy as np
 from numpy import ndarray
 from numpy.lib._function_base_impl import _InexactTimeT
 
-from lidar_wind_toolbox.domain.calculation.consensus import _consensus_beams
+from lidar_wind_toolbox.domain.calculation.consensus import beam_consensus
 from lidar_wind_toolbox.domain.models import (
     LidarScan,
     RetrievalMethod,
@@ -78,7 +78,7 @@ def retrieve_array(
             beam_spec,
             azimuth,
             elevation,
-        ) = _consensus_beams(scan, rays, parameters, method)
+        ) = beam_consensus(scan, rays, parameters, method)
 
         if not len(beams):
             continue
