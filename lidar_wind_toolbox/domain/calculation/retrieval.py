@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
 
 import numpy as np
-from numpy import dtype, ndarray
 
 from lidar_wind_toolbox.domain.calculation import build_time_grid
 from lidar_wind_toolbox.domain.calculation.beam_geometry import (
@@ -15,6 +13,7 @@ from lidar_wind_toolbox.domain.calculation.beam_geometry import (
     extract_or_calculate_heights,
 )
 from lidar_wind_toolbox.domain.calculation.consensus import beam_consensus
+from lidar_wind_toolbox.domain.calculation.solver import calculate_r2, solve_retrieval
 from lidar_wind_toolbox.domain.models import (
     LidarScan,
     RetrievalMethod,
@@ -106,21 +105,3 @@ def retrieve_array(
     result.component_quality[...] = result.quality[..., None]
 
     return result
-
-
-def solve_retrieval(
-    matrix, values, consensus_uncertainties
-) -> tuple[Any, ndarray[tuple[Any, ...], dtype[Any]]]:
-    estimate, *_ = np.linalg.lstsq(matrix, values, rcond=None)
-    pseudoinverse = np.linalg.pinv(matrix)
-    covariance = pseudoinverse @ np.diag(np.square(consensus_uncertainties)) @ pseudoinverse.T
-    unc = np.sqrt(np.clip(np.diag(covariance), 0, None))
-    return estimate, unc
-
-
-def calculate_r2(estimate, matrix, values) -> float | int | Any:
-    predicted = matrix @ estimate
-    residual = np.sum((values - predicted) ** 2)
-    total = np.sum((values - np.mean(values)) ** 2)
-    current_r2 = np.nan if total == 0 else 1 - residual / total
-    return current_r2
