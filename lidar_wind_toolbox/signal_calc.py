@@ -167,3 +167,8 @@ def CN_est(X):
             return np.inf
         else:
             return max_val / min_val
+
+
+def estimate_condition_number(matrix):
+    X = np.ma.masked_array(matrix, mask=False)
+    return CN_est(X)

@@ -18,7 +18,7 @@ from lidar_wind_toolbox.domain.models import (
     WindRetrievalResult,
 )
 from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix, uvw_2_dir, uvw_2_spd
-from lidar_wind_toolbox.signal_calc import CN_est
+from lidar_wind_toolbox.signal_calc import estimate_condition_number
 
 
 def build_time_grid(
@@ -97,12 +97,10 @@ def retrieve_array(
             )
 
             unc = np.sqrt(np.clip(np.diag(covariance), 0, None))
-            predicted = matrix @ estimate
-            residual = np.sum((values - predicted) ** 2)
-            total = np.sum((values - np.mean(values)) ** 2)
+            current_r2 = calculate_r2(estimate, matrix, values)
 
-            current_r2 = np.nan if total == 0 else 1 - residual / total
-            current_cn = CN_est(np.ma.masked_array(matrix, mask=False))
+            current_condition_number = estimate_condition_number(matrix)
+
             current_speed, current_speed_uncertainty = tuple(uvw_2_spd(estimate, unc).values())
             current_direction, current_direction_uncertainty = tuple(
                 uvw_2_dir(estimate, unc).values()
@@ -118,11 +116,19 @@ def retrieve_array(
                 direction=current_direction,
                 direction_uncertainty=current_direction_uncertainty,
                 r2=current_r2,
-                condition_number=current_cn,
+                condition_number=current_condition_number,
             )
 
     result.finalize_quality(parameters)
     return result
+
+
+def calculate_r2(estimate, matrix, values) -> float | int | Any:
+    predicted = matrix @ estimate
+    residual = np.sum((values - predicted) ** 2)
+    total = np.sum((values - np.mean(values)) ** 2)
+    current_r2 = np.nan if total == 0 else 1 - residual / total
+    return current_r2
 
 
 def calculate_width(elevation_angles: _InexactTimeT, radial_range: ndarray) -> Any:
