@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
+from numpy import ndarray
+from numpy.lib._function_base_impl import _InexactTimeT
 
 from lidar_wind_toolbox.domain.models import (
     LidarScan,
@@ -158,15 +160,13 @@ def retrieve_array(
     grid = build_time_grid(
         scan.time, date, parameters.averaging_minutes, parameters.utc_offset_hours
     )
-    elev = np.nanmedian(scan.elevation_angle[scan.elevation_angle < 89])
-    heights = (
-        scan.height_above_instrument if scan.height_above_instrument is not None else scan.range
-    )
-    if scan.height_above_instrument is None:
-        heights = scan.range * np.sin(np.deg2rad(elev))
+
+    elevation_angles = np.nanmedian(scan.elevation_angle[scan.elevation_angle < 89])
+    heights = extract_or_calculate_heights(elevation_angles, scan)
+
     height_bounds = scan.range_bounds.copy()
-    height_bounds *= np.sin(np.deg2rad(elev))
-    width = 2 * scan.range * np.cos(np.deg2rad(elev))
+    height_bounds *= np.sin(np.deg2rad(elevation_angles))
+    width = 2 * scan.range * np.cos(np.deg2rad(elevation_angles))
     result = WindRetrievalResult(
         time=grid.timestamps,
         time_bounds=grid.bounds,
@@ -224,3 +224,12 @@ def retrieve_array(
             )
     result.finalize_quality(parameters)
     return result
+
+
+def extract_or_calculate_heights(elevation_angles: _InexactTimeT, scan: LidarScan) -> ndarray:
+    heights = (
+        scan.height_above_instrument if scan.height_above_instrument is not None else scan.range
+    )
+    if scan.height_above_instrument is None:
+        heights = scan.range * np.sin(np.deg2rad(elevation_angles))
+    return heights
