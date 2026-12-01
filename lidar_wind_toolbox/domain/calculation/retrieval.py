@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import numpy as np
-from numpy import ndarray
+from numpy import dtype, ndarray
 from numpy.lib._function_base_impl import _InexactTimeT
 
 from lidar_wind_toolbox.domain.calculation.consensus import beam_consensus
@@ -88,29 +88,24 @@ def retrieve_array(
 
             matrix = geometry[good]
             values = consensus_result.beams[good, gate_index]
-            estimate, *_ = np.linalg.lstsq(matrix, values, rcond=None)
-            pseudoinverse = np.linalg.pinv(matrix)
-            covariance = (
-                pseudoinverse
-                @ np.diag(np.square(consensus_result.uncertainties[good, gate_index]))
-                @ pseudoinverse.T
-            )
+            consensus_uncertainties = consensus_result.uncertainties[good, gate_index]
 
-            unc = np.sqrt(np.clip(np.diag(covariance), 0, None))
+            estimate, uncertainties = solve_retrieval(matrix, values, consensus_uncertainties)
+
             current_r2 = calculate_r2(estimate, matrix, values)
-
             current_condition_number = estimate_condition_number(matrix)
-
-            current_speed, current_speed_uncertainty = tuple(uvw_2_spd(estimate, unc).values())
+            current_speed, current_speed_uncertainty = tuple(
+                uvw_2_spd(estimate, uncertainties).values()
+            )
             current_direction, current_direction_uncertainty = tuple(
-                uvw_2_dir(estimate, unc).values()
+                uvw_2_dir(estimate, uncertainties).values()
             )
 
             result.record_gate_solution(
                 time_index,
                 gate_index,
                 wind=estimate,
-                wind_uncertainty=unc,
+                wind_uncertainty=uncertainties,
                 speed=current_speed,
                 speed_uncertainty=current_speed_uncertainty,
                 direction=current_direction,
@@ -121,6 +116,16 @@ def retrieve_array(
 
     result.finalize_quality(parameters)
     return result
+
+
+def solve_retrieval(
+    matrix, values, consensus_uncertainties
+) -> tuple[Any, ndarray[tuple[Any, ...], dtype[Any]]]:
+    estimate, *_ = np.linalg.lstsq(matrix, values, rcond=None)
+    pseudoinverse = np.linalg.pinv(matrix)
+    covariance = pseudoinverse @ np.diag(np.square(consensus_uncertainties)) @ pseudoinverse.T
+    unc = np.sqrt(np.clip(np.diag(covariance), 0, None))
+    return estimate, unc
 
 
 def calculate_r2(estimate, matrix, values) -> float | int | Any:
