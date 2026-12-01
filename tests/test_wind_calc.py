@@ -1,10 +1,10 @@
 import numpy as np
 
-from lidar_wind_toolbox.retrieval.geometry import build_Amatrix, uvw_2_dir, uvw_2_spd
+from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix, uvw_2_dir, uvw_2_spd
 
 
 def test_build_amatrix_for_horizontal_eastward_ray() -> None:
-    matrix = build_Amatrix(
+    matrix = build_coordinate_matrix(
         azimuth_vec=np.array([90.0]),
         elevation_vec=np.array([0.0]),
     )

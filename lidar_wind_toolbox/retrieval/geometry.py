@@ -1,8 +1,8 @@
 import numpy as np
 
 
-def build_Amatrix(azimuth_vec, elevation_vec):
-    return np.einsum(
+def build_coordinate_matrix(azimuth_vec: np.ndarray, elevation_vec: np.ndarray) -> np.ndarray:
+    coordinate_matrix = np.einsum(
         "ij -> ji",
         np.vstack(
             [
@@ -12,6 +12,7 @@ def build_Amatrix(azimuth_vec, elevation_vec):
             ]
         ),
     )
+    return np.round(coordinate_matrix, 6)
 
 
 def uvw_2_spd(uvw, uvw_unc):

@@ -17,7 +17,7 @@ from lidar_wind_toolbox.domain.models import (
     TimeGrid,
     WindRetrievalResult,
 )
-from lidar_wind_toolbox.retrieval.geometry import build_Amatrix, uvw_2_dir, uvw_2_spd
+from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix, uvw_2_dir, uvw_2_spd
 from lidar_wind_toolbox.signal_calc import CN_est
 
 
@@ -71,14 +71,14 @@ def retrieve_array(
             continue
 
         consensus_result = beam_consensus(scan, rays, parameters, method)
-
         if not len(consensus_result.beams):
             continue
 
         valid = result.record_consensus(index, consensus_result)
-        geometry = np.round(
-            build_Amatrix(consensus_result.beam_azimuth, consensus_result.beam_elevation), 6
+        geometry = (
+            build_coordinate_matrix(consensus_result.beam_azimuth, consensus_result.beam_elevation),
         )
+
         for gate in range(gates):
             good = valid[:, gate]
             if good.sum() < max(3, parameters.minimum_radial_velocities):
