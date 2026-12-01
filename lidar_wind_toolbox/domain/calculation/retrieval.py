@@ -235,9 +235,9 @@ def calculate_height_bounds(elevation_angles: ndarray, range_bounds: ndarray) ->
 
 
 def extract_or_calculate_heights(
-    elevation_angles: ndarray, range: ndarray, height_above_instrument: ndarray | None
+    elevation_angles: ndarray, radial_range: ndarray, height_above_instrument: ndarray | None
 ) -> ndarray:
-    heights = height_above_instrument if height_above_instrument is not None else range
+    heights = height_above_instrument if height_above_instrument is not None else radial_range
     if height_above_instrument is None:
-        heights = range * np.sin(np.deg2rad(elevation_angles))
+        heights = radial_range * np.sin(np.deg2rad(elevation_angles))
     return heights
