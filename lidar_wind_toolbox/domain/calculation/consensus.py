@@ -7,7 +7,7 @@ from lidar_wind_toolbox.retrieval.consensus import consensus
 from lidar_wind_toolbox.wind_calc import find_num_dir
 
 
-def _consensus_beams(
+def beam_consensus(
     scan: LidarScan,
     indices: np.ndarray,
     parameters: RetrievalParameters,
