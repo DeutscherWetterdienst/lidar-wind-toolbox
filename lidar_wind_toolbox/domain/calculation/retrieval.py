@@ -88,9 +88,9 @@ def solve_for_one_time_step(
     result.record_consensus(time_index, consensus_result)
     valid = np.isfinite(consensus_result.beams)
 
-    geometry = (
-        build_coordinate_matrix(consensus_result.beam_azimuth, consensus_result.beam_elevation),
-    )
+    azimuth = consensus_result.beam_azimuth
+    elevation = consensus_result.beam_elevation
+    geometry = build_coordinate_matrix(azimuth, elevation)
 
     for gate_index in range(gates):
         solve_for_one_gate(
@@ -101,7 +101,7 @@ def solve_for_one_time_step(
 def solve_for_one_gate(
     consensus_result: BeamConsensusResult,
     gate_index: int,
-    geometry: tuple[ndarray[tuple[Any, ...], dtype[Any]]],
+    geometry: ndarray[tuple[Any, ...]],
     parameters: RetrievalParameters,
     result: WindRetrievalResult,
     time_index: int,
