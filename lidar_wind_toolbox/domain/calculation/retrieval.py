@@ -65,8 +65,8 @@ def retrieve_array(
         horizontal_width=width,
     )
 
-    for index in range(result.time.size):
-        rays = np.flatnonzero(grid.sample_bin == index)
+    for time_index in range(result.time.size):
+        rays = np.flatnonzero(grid.sample_bin == time_index)
         if not rays.size:
             continue
 
@@ -74,39 +74,43 @@ def retrieve_array(
         if not len(consensus_result.beams):
             continue
 
-        result.record_consensus(index, consensus_result)
+        result.record_consensus(time_index, consensus_result)
         valid = np.isfinite(consensus_result.beams)
 
         geometry = (
             build_coordinate_matrix(consensus_result.beam_azimuth, consensus_result.beam_elevation),
         )
 
-        for gate in range(gates):
-            good = valid[:, gate]
+        for gate_index in range(gates):
+            good = valid[:, gate_index]
             if good.sum() < max(3, parameters.minimum_radial_velocities):
                 continue
+
             matrix = geometry[good]
-            values = consensus_result.beams[good, gate]
+            values = consensus_result.beams[good, gate_index]
             estimate, *_ = np.linalg.lstsq(matrix, values, rcond=None)
             pseudoinverse = np.linalg.pinv(matrix)
             covariance = (
                 pseudoinverse
-                @ np.diag(np.square(consensus_result.uncertainties[good, gate]))
+                @ np.diag(np.square(consensus_result.uncertainties[good, gate_index]))
                 @ pseudoinverse.T
             )
+
             unc = np.sqrt(np.clip(np.diag(covariance), 0, None))
             predicted = matrix @ estimate
             residual = np.sum((values - predicted) ** 2)
             total = np.sum((values - np.mean(values)) ** 2)
+
             current_r2 = np.nan if total == 0 else 1 - residual / total
             current_cn = CN_est(np.ma.masked_array(matrix, mask=False))
             current_speed, current_speed_uncertainty = tuple(uvw_2_spd(estimate, unc).values())
             current_direction, current_direction_uncertainty = tuple(
                 uvw_2_dir(estimate, unc).values()
             )
+
             result.record_gate_solution(
-                index,
-                gate,
+                time_index,
+                gate_index,
                 wind=estimate,
                 wind_uncertainty=unc,
                 speed=current_speed,
@@ -116,6 +120,7 @@ def retrieve_array(
                 r2=current_r2,
                 condition_number=current_cn,
             )
+
     result.finalize_quality(parameters)
     return result
 
