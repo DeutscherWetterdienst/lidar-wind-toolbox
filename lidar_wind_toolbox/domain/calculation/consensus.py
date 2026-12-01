@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from lidar_wind_toolbox.domain.models import LidarScan, RetrievalMethod, RetrievalParameters
@@ -7,12 +9,23 @@ from lidar_wind_toolbox.retrieval.consensus import consensus
 from lidar_wind_toolbox.wind_calc import find_num_dir
 
 
+@dataclass(frozen=True)
+class BeamConsensusResult:
+    beams: np.ndarray
+    uncertainties: np.ndarray
+    snr_out: np.ndarray
+    beta_out: np.ndarray
+    width_out: np.ndarray
+    beam_azimuth: np.ndarray
+    beam_elevation: np.ndarray
+
+
 def beam_consensus(
     scan: LidarScan,
     indices: np.ndarray,
     parameters: RetrievalParameters,
     method: RetrievalMethod,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+) -> BeamConsensusResult:
     elevation = scan.elevation_angle[indices]
     horizontal = elevation < 89
     vertical = elevation > 89
@@ -21,23 +34,13 @@ def beam_consensus(
         parameters.number_of_directions - int(np.any(vertical))
     )
     if n_horizontal < 3 or not np.any(horizontal):
-        return tuple(np.empty((0, scan.radial_velocity.shape[1])) for _ in range(3)) + (
-            np.empty(0),
-            np.empty(0),
-            np.empty(0),
-            np.empty(0),
-        )  # type: ignore[return-value]
+        return empty_consensus(scan)
 
     horizontal_indices = np.flatnonzero(horizontal)
     local_groups = [np.flatnonzero(np.ones(horizontal_indices.size, dtype=bool))]
     ok, n_horizontal, _, _ = find_num_dir(n_horizontal, local_groups, azimuth[horizontal], 0)
     if not ok:
-        return tuple(np.empty((0, scan.radial_velocity.shape[1])) for _ in range(3)) + (
-            np.empty(0),
-            np.empty(0),
-            np.empty(0),
-            np.empty(0),
-        )  # type: ignore[return-value]
+        return empty_consensus(scan)
     sector_width = 360 / n_horizontal
     phase = float(np.nanmedian(np.mod(azimuth[horizontal], sector_width)))
     centers = (phase + np.arange(n_horizontal) * sector_width) % 360
@@ -95,14 +98,27 @@ def beam_consensus(
         width_out.append(np.nanmean(np.where(selected, _width(scan, mask), np.nan), axis=0))
         beam_azimuth.append(0.0)
         beam_elevation.append(90.0)
-    return (
-        np.asarray(beams),
-        np.asarray(uncertainties),
-        np.asarray(snr_out),
-        np.asarray(beta_out),
-        np.asarray(width_out),
-        np.asarray(beam_azimuth),
-        np.asarray(beam_elevation),
+    return BeamConsensusResult(
+        beams=np.asarray(beams),
+        uncertainties=np.asarray(uncertainties),
+        snr_out=np.asarray(snr_out),
+        beta_out=np.asarray(beta_out),
+        width_out=np.asarray(width_out),
+        beam_azimuth=np.asarray(beam_azimuth),
+        beam_elevation=np.asarray(beam_elevation),
+    )
+
+
+def empty_consensus(scan: LidarScan) -> BeamConsensusResult:
+    empty_beam = np.empty((0, scan.radial_velocity.shape[1]))
+    return BeamConsensusResult(
+        beams=empty_beam,
+        uncertainties=empty_beam,
+        snr_out=empty_beam,
+        beta_out=np.empty(0),
+        width_out=np.empty(0),
+        beam_azimuth=np.empty(0),
+        beam_elevation=np.empty(0),
     )
 
 
