@@ -2,41 +2,24 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 import numpy as np
 from numpy import dtype, ndarray
 from numpy.lib._function_base_impl import _InexactTimeT
 
+from lidar_wind_toolbox.domain.calculation import build_time_grid
 from lidar_wind_toolbox.domain.calculation.consensus import beam_consensus
 from lidar_wind_toolbox.domain.models import (
     LidarScan,
     RetrievalMethod,
     RetrievalParameters,
-    TimeGrid,
     WindRetrievalResult,
 )
+from lidar_wind_toolbox.domain.models.wind_retrieval_result import calculate_quality
 from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix, uvw_2_dir, uvw_2_spd
 from lidar_wind_toolbox.signal_calc import estimate_condition_number
-
-
-def build_time_grid(
-    time_values: np.ndarray, date: datetime, minutes: int, offset: int = 0
-) -> TimeGrid:
-    start = date.replace(tzinfo=timezone.utc) - timedelta(hours=offset)
-    step = np.timedelta64(minutes, "m")
-    edges = np.arange(
-        np.datetime64(start),
-        np.datetime64(start + timedelta(days=1) + timedelta(minutes=minutes)),
-        step,
-    )
-    values = np.asarray(time_values).astype("datetime64[ns]")
-    sample_bin = np.searchsorted(edges, values, side="right") - 1
-    sample_bin[(sample_bin < 0) | (sample_bin >= len(edges) - 1)] = -1
-    timestamps = edges[1:].astype("datetime64[s]").astype(np.int64)
-    bounds = np.column_stack((edges[:-1], edges[1:])).astype("datetime64[s]").astype(np.int64)
-    return TimeGrid(edges, timestamps, bounds, sample_bin)
 
 
 def retrieve_array(
@@ -114,7 +97,10 @@ def retrieve_array(
                 condition_number=current_condition_number,
             )
 
-    result.finalize_quality(parameters)
+    qualities = calculate_quality(result, parameters)
+    result.quality[...] = qualities
+    result.component_quality[...] = result.quality[..., None]
+
     return result
 
 
