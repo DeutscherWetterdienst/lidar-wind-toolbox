@@ -8,7 +8,7 @@ import xarray as xr
 
 from lidar_wind_toolbox.main_proc import process_dataset
 from lidar_wind_toolbox.retrieval.experimental import lvl2vad_standard, lvl2wcdbs
-from lidar_wind_toolbox.retrieval.geometry import build_Amatrix
+from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix
 
 
 @pytest.mark.parametrize("system", ["halo", "windcube"])
@@ -17,7 +17,7 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, exclude) -> None
     # Four slanted directions plus a vertical stare in each scan cycle.
     azimuth = np.tile([0.0, 90.0, 180.0, 270.0, 0.0], 8)
     elevation = np.tile([60.0, 60.0, 60.0, 60.0, 90.0], 8)
-    velocity = build_Amatrix(azimuth + 20, elevation) @ np.array([3.0, 2.0, 0.0])
+    velocity = build_coordinate_matrix(azimuth + 20, elevation) @ np.array([3.0, 2.0, 0.0])
     # The second gate expands the observed velocity span used for WindCube's B.
     radial = velocity[:, None] * np.array([1.0, 2.0])
     times = np.datetime64("2024-07-20") + np.arange(len(azimuth)) * np.timedelta64(5, "s")

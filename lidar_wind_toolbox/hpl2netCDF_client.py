@@ -32,7 +32,7 @@ from lidar_wind_toolbox.wind_calc import (
 )
 from lidar_wind_toolbox.retrieval.uncertainty import calc_sigma_single
 from lidar_wind_toolbox.retrieval.consensus import consensus
-from lidar_wind_toolbox.retrieval.geometry import build_Amatrix, uvw_2_spd, uvw_2_dir
+from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix, uvw_2_spd, uvw_2_dir
 from lidar_wind_toolbox.domain.constants import SPEED_OF_LIGHT
 from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
 
@@ -921,14 +921,14 @@ class hpl2netCDFClient(object):
                 ).T[..., None]
                 mask_V_in = (np.isnan(VR_CNSmax)) | (np.tile(n_good_kk, (azi_mean.shape[0], 1)) < 4)
                 V_in = np.ma.masked_where(mask_V_in, VR_CNSmax)
-                A = build_Amatrix(azi_mean, ele_cns)
+                A = build_coordinate_matrix(azi_mean, ele_cns)
                 A_r = np.tile(A, (VR_CNSmax.shape[1], 1, 1))
                 A_r_MP = np.tile(np.linalg.pinv(A), (VR_CNSmax.shape[1], 1, 1))
                 A_r_MP_T = np.einsum("...ij->...ji", A_r_MP)
                 SIGMA_r = np.ma.masked_where(np.isnan(VR_CNSmax), SIGMA_CNS).T
 
                 condi = np.isnan(VR_CNSmax)
-                A = np.round(build_Amatrix(azi_mean, ele_cns), 6)
+                A = build_coordinate_matrix(azi_mean, ele_cns)
                 U, S, Vh = [], [], []
                 for c_nn in condi.T:
                     u, s, vh = np.linalg.svd(
