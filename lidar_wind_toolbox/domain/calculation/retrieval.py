@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 import numpy as np
+from numpy import dtype, ndarray
 
 from lidar_wind_toolbox.domain.calculation import build_time_grid
 from lidar_wind_toolbox.domain.calculation.beam_geometry import (
@@ -12,12 +14,13 @@ from lidar_wind_toolbox.domain.calculation.beam_geometry import (
     calculate_width,
     extract_or_calculate_heights,
 )
-from lidar_wind_toolbox.domain.calculation.consensus import beam_consensus
+from lidar_wind_toolbox.domain.calculation.consensus import BeamConsensusResult, beam_consensus
 from lidar_wind_toolbox.domain.calculation.solver import calculate_r2, solve_retrieval
 from lidar_wind_toolbox.domain.models import (
     LidarScan,
     RetrievalMethod,
     RetrievalParameters,
+    TimeGrid,
     WindRetrievalResult,
 )
 from lidar_wind_toolbox.domain.models.wind_retrieval_result import calculate_quality
@@ -31,11 +34,22 @@ def retrieve_array(
     date: datetime,
     method: RetrievalMethod,
 ) -> WindRetrievalResult:
-    gates = scan.radial_velocity.shape[1]
-    grid = build_time_grid(
+    time_grid = build_time_grid(
         scan.time, date, parameters.averaging_minutes, parameters.utc_offset_hours
     )
+    result = prepare_result_from_scan(time_grid, scan)
 
+    for time_index in range(result.time.size):
+        solve_for_one_time_step(time_grid, method, parameters, result, scan, time_index)
+
+    qualities = calculate_quality(result, parameters)
+    result.quality[...] = qualities
+    result.component_quality[...] = result.quality[..., None]
+
+    return result
+
+
+def prepare_result_from_scan(grid: TimeGrid, scan: LidarScan) -> WindRetrievalResult:
     elevation_angles = np.nanmedian(scan.elevation_angle[scan.elevation_angle < 89])
     heights = extract_or_calculate_heights(
         elevation_angles, scan.radial_range, scan.height_above_instrument
@@ -50,58 +64,75 @@ def retrieve_array(
         height_bounds=height_bounds,
         horizontal_width=width,
     )
+    return result
 
-    for time_index in range(result.time.size):
-        rays = np.flatnonzero(grid.sample_bin == time_index)
-        if not rays.size:
-            continue
 
-        consensus_result = beam_consensus(scan, rays, parameters, method)
-        if not len(consensus_result.beams):
-            continue
+def solve_for_one_time_step(
+    grid: TimeGrid,
+    method: RetrievalMethod,
+    parameters: RetrievalParameters,
+    result: WindRetrievalResult,
+    scan: LidarScan,
+    time_index: int,
+) -> None:
+    gates = scan.radial_velocity.shape[1]
 
-        result.record_consensus(time_index, consensus_result)
-        valid = np.isfinite(consensus_result.beams)
+    rays = np.flatnonzero(grid.sample_bin == time_index)
+    if not rays.size:
+        return
 
-        geometry = (
-            build_coordinate_matrix(consensus_result.beam_azimuth, consensus_result.beam_elevation),
+    consensus_result = beam_consensus(scan, rays, parameters, method)
+    if not len(consensus_result.beams):
+        return
+
+    result.record_consensus(time_index, consensus_result)
+    valid = np.isfinite(consensus_result.beams)
+
+    geometry = (
+        build_coordinate_matrix(consensus_result.beam_azimuth, consensus_result.beam_elevation),
+    )
+
+    for gate_index in range(gates):
+        solve_for_one_gate(
+            consensus_result, gate_index, geometry, parameters, result, time_index, valid
         )
 
-        for gate_index in range(gates):
-            good = valid[:, gate_index]
-            if good.sum() < max(3, parameters.minimum_radial_velocities):
-                continue
 
-            matrix = geometry[good]
-            values = consensus_result.beams[good, gate_index]
-            consensus_uncertainties = consensus_result.uncertainties[good, gate_index]
+def solve_for_one_gate(
+    consensus_result: BeamConsensusResult,
+    gate_index: int,
+    geometry: tuple[ndarray[tuple[Any, ...], dtype[Any]]],
+    parameters: RetrievalParameters,
+    result: WindRetrievalResult,
+    time_index: int,
+    valid: ndarray[tuple[Any, ...], dtype[Any]],
+) -> None:
+    good = valid[:, gate_index]
+    if good.sum() < max(3, parameters.minimum_radial_velocities):
+        return
 
-            estimate, uncertainties = solve_retrieval(matrix, values, consensus_uncertainties)
+    matrix = geometry[good]
+    values = consensus_result.beams[good, gate_index]
+    consensus_uncertainties = consensus_result.uncertainties[good, gate_index]
 
-            current_r2 = calculate_r2(estimate, matrix, values)
-            current_condition_number = estimate_condition_number(matrix)
-            current_speed, current_speed_uncertainty = tuple(
-                uvw_2_spd(estimate, uncertainties).values()
-            )
-            current_direction, current_direction_uncertainty = tuple(
-                uvw_2_dir(estimate, uncertainties).values()
-            )
+    estimate, uncertainties = solve_retrieval(matrix, values, consensus_uncertainties)
 
-            result.record_gate_solution(
-                time_index,
-                gate_index,
-                wind=estimate,
-                wind_uncertainty=uncertainties,
-                speed=current_speed,
-                speed_uncertainty=current_speed_uncertainty,
-                direction=current_direction,
-                direction_uncertainty=current_direction_uncertainty,
-                r2=current_r2,
-                condition_number=current_condition_number,
-            )
+    current_r2 = calculate_r2(estimate, matrix, values)
+    current_condition_number = estimate_condition_number(matrix)
+    current_speed, current_speed_uncertainty = tuple(uvw_2_spd(estimate, uncertainties).values())
+    current_direction, current_direction_uncertainty = tuple(
+        uvw_2_dir(estimate, uncertainties).values()
+    )
 
-    qualities = calculate_quality(result, parameters)
-    result.quality[...] = qualities
-    result.component_quality[...] = result.quality[..., None]
-
-    return result
+    result.record_gate_solution(
+        time_index,
+        gate_index,
+        wind=estimate,
+        wind_uncertainty=uncertainties,
+        speed=current_speed,
+        speed_uncertainty=current_speed_uncertainty,
+        direction=current_direction,
+        direction_uncertainty=current_direction_uncertainty,
+        r2=current_r2,
+        condition_number=current_condition_number,
+    )
