@@ -17,15 +17,15 @@ def halo_scan(dataset: xr.Dataset) -> LidarScan:
     radial = np.asarray(dataset["dv"].data)
     return LidarScan(
         time=np.asarray(dataset["time"].data),
-        azimuth=np.asarray(dataset["azi"].data),
-        elevation=elevation,
+        azimuth_angle=np.asarray(dataset["azi"].data),
+        elevation_angle=elevation,
         radial_velocity=radial,
-        snr=np.asarray(dataset["intensity"].data) - 1,
-        beta=np.asarray(dataset["beta"].data),
+        signal_to_noise_ratio=np.asarray(dataset["intensity"].data) - 1,
+        attenuated_backscatter_beta=np.asarray(dataset["beta"].data),
         range=np.asarray(dataset["range"].data),
         range_bounds=np.asarray(dataset["range_bnds"].data).copy(),
         spectral_width=(np.asarray(dataset["delv"].data) if "delv" in dataset else None),
-        prf=float(np.asarray(dataset["prf"].data)),
+        pulse_repetition_frequency=float(np.asarray(dataset["prf"].data)),
         samples_per_gate=float(np.asarray(dataset["nsmpl"].data)),
         bandwidth=float(np.asarray(dataset["nqv"].data)),
     )
@@ -43,11 +43,11 @@ def windcube_scan(dataset: xr.Dataset) -> LidarScan:
         height = np.nanmedian(height) * range_values
     return LidarScan(
         time=np.asarray(dataset["time"].data).astype("datetime64[s]"),
-        azimuth=np.asarray(dataset["azimuth"].data),
-        elevation=np.asarray(dataset["elevation"].data),
+        azimuth_angle=np.asarray(dataset["azimuth"].data),
+        elevation_angle=np.asarray(dataset["elevation"].data),
         radial_velocity=radial,
-        snr=10 ** (np.asarray(dataset["cnr"].data) / 10),
-        beta=(
+        signal_to_noise_ratio=10 ** (np.asarray(dataset["cnr"].data) / 10),
+        attenuated_backscatter_beta=(
             np.asarray(dataset["relative_beta"].data)
             if "relative_beta" in dataset
             else np.ones_like(radial)
@@ -60,7 +60,7 @@ def windcube_scan(dataset: xr.Dataset) -> LidarScan:
             else None
         ),
         gate_length=gate_length,
-        height=height,
+        height_above_instrument=height,
     )
 
 
