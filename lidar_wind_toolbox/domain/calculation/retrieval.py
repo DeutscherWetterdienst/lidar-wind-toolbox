@@ -164,10 +164,10 @@ def retrieve_array(
 
     elevation_angles = np.nanmedian(scan.elevation_angle[scan.elevation_angle < 89])
     heights = extract_or_calculate_heights(
-        elevation_angles, scan.range, scan.height_above_instrument
+        elevation_angles, scan.radial_range, scan.height_above_instrument
     )
     height_bounds = calculate_height_bounds(elevation_angles, scan.range_bounds)
-    width = calculate_width(elevation_angles, scan.range)
+    width = calculate_width(elevation_angles, scan.radial_range)
 
     result = WindRetrievalResult(
         time=grid.timestamps,

@@ -33,7 +33,7 @@ def process_halo(confDict, date_chosen, ds_tmp) -> xr.Dataset:
     retrieve_standard = experimental.lvl2vad_standard if experimental_wind else lvl2vad_standard
     scan_type = confDict["SCAN_TYPE"].lower()
 
-    if (len(ds_tmp.range.dims) > 1) & (scan_type == "dbs"):
+    if (len(ds_tmp.radial_range.dims) > 1) & (scan_type == "dbs"):
         print("processing 'Streamline-dbs' setting!")
         ds_lvl2 = retrieve_standard(ds_tmp, date_chosen, confDict)
     if ("vad" in scan_type) | ("user" in scan_type):
