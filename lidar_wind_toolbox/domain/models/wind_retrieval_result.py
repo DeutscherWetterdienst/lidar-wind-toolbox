@@ -46,9 +46,7 @@ class WindRetrievalResult:
         self.attenuated_backscatter_beta = np.full_like(self.speed, np.nan)
         self.spectral_width = np.full_like(self.speed, np.nan)
 
-    def record_consensus(
-        self, time_index: int, consensus_result: BeamConsensusResult
-    ) -> np.ndarray:
+    def record_consensus(self, time_index: int, consensus_result: BeamConsensusResult) -> None:
         beams = consensus_result.beams
         beam_snr = consensus_result.snr_out
         beam_beta = consensus_result.beta_out
@@ -70,7 +68,6 @@ class WindRetrievalResult:
         self.snr_max[time_index] = np.nanmax(beam_snr, axis=0)
         self.attenuated_backscatter_beta[time_index] = np.nanmedian(beam_beta, axis=0)
         self.spectral_width[time_index] = np.nanmedian(beam_spectral_width, axis=0)
-        return valid
 
     def record_gate_solution(
         self,
