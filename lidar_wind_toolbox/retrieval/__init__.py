@@ -15,6 +15,5 @@ __all__ = [
     "RetrievalParameters",
     "TimeGrid",
     "WindRetrievalResult",
-    "build_time_grid",
     "retrieve_array",
 ]

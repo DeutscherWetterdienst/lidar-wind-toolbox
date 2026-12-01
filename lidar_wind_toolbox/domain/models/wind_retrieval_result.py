@@ -94,13 +94,13 @@ class WindRetrievalResult:
         self.r2[time_index, gate_index] = r2
         self.condition_number[time_index, gate_index] = condition_number
 
-    def finalize_quality(self, parameters: RetrievalParameters) -> None:
-        """Compute aggregate and component quality masks in place."""
 
-        self.quality[...] = (
-            np.isfinite(self.speed)
-            & (self.radial_velocity_count >= parameters.minimum_radial_velocities)
-            & (self.condition_number <= parameters.condition_number_threshold)
-            & (self.r2 >= parameters.r2_threshold)
-        )
-        self.component_quality[...] = self.quality[..., None]
+def calculate_quality(result: WindRetrievalResult, parameters: RetrievalParameters) -> np.ndarray:
+    """Compute aggregate and component quality masks in place."""
+
+    return (
+        np.isfinite(result.speed)
+        & (result.radial_velocity_count >= parameters.minimum_radial_velocities)
+        & (result.condition_number <= parameters.condition_number_threshold)
+        & (result.r2 >= parameters.r2_threshold)
+    )
