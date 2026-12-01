@@ -22,7 +22,7 @@ def halo_scan(dataset: xr.Dataset) -> LidarScan:
         radial_velocity=radial,
         signal_to_noise_ratio=np.asarray(dataset["intensity"].data) - 1,
         attenuated_backscatter_beta=np.asarray(dataset["beta"].data),
-        range=np.asarray(dataset["range"].data),
+        radial_range=np.asarray(dataset["range"].data),
         range_bounds=np.asarray(dataset["range_bnds"].data).copy(),
         spectral_width=(np.asarray(dataset["delv"].data) if "delv" in dataset else None),
         pulse_repetition_frequency=float(np.asarray(dataset["prf"].data)),
@@ -52,7 +52,7 @@ def windcube_scan(dataset: xr.Dataset) -> LidarScan:
             if "relative_beta" in dataset
             else np.ones_like(radial)
         ),
-        range=range_values,
+        radial_range=range_values,
         range_bounds=np.column_stack((height - gate_length / 2, height + gate_length / 2)),
         spectral_width=(
             np.asarray(dataset["doppler_spectrum_width"].data)

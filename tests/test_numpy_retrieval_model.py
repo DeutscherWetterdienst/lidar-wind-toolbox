@@ -19,7 +19,7 @@ def test_lidar_scan_validates_array_contract() -> None:
         radial_velocity=np.zeros((1, 2)),
         signal_to_noise_ratio=np.ones((1, 2)),
         attenuated_backscatter_beta=np.ones((1, 2)),
-        range=np.array([100.0, 200.0]),
+        radial_range=np.array([100.0, 200.0]),
         range_bounds=np.array([[75.0, 125.0], [175.0, 225.0]]),
     )
     assert scan.radial_velocity.shape == (1, 2)
@@ -32,7 +32,7 @@ def test_lidar_scan_validates_array_contract() -> None:
             radial_velocity=scan.radial_velocity,
             signal_to_noise_ratio=np.ones((2, 2)),
             attenuated_backscatter_beta=scan.attenuated_backscatter_beta,
-            range=scan.range,
+            radial_range=scan.radial_range,
             range_bounds=scan.range_bounds,
         )
 

@@ -15,7 +15,7 @@ class LidarScan:
     # Coordinates
     azimuth_angle: np.ndarray
     elevation_angle: np.ndarray
-    range: np.ndarray
+    radial_range: np.ndarray
     # Measured values
     radial_velocity: np.ndarray
     signal_to_noise_ratio: np.ndarray
@@ -40,7 +40,7 @@ class LidarScan:
             value = np.asarray(getattr(self, name))
             if value.shape != (ray_count, gate_count):
                 raise ValueError(f"{name} must match radial_velocity shape")
-        if self.range.shape != (gate_count,):
+        if self.radial_range.shape != (gate_count,):
             raise ValueError("range must have one value per gate")
         if self.range_bounds.shape != (gate_count, 2):
             raise ValueError("range_bounds must have shape (gate, 2)")
