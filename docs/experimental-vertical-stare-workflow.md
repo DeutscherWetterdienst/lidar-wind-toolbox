@@ -47,8 +47,8 @@ Supported wind settings include:
 
 | Config key | `WindRetrievalSettings` field |
 | --- | --- |
-| `AZIMUTH_OFFSET` (fallback: `BEARING`) | `azimuth_offset_deg` |
-| `EX_AZI` (comma-separated corrected azimuths) | `excluded_azimuths_deg` |
+| `AZIMUTH_OFFSET` (fallback: `BEARING`) | `azimuth_offset_degree` |
+| `EX_AZI` (comma-separated corrected azimuths) | `excluded_azimuths_degree` |
 | `N_HORI_DIRECTIONS` | `horizontal_directions` |
 | `CNS_RANGE_VERTICAL` | `vertical_consensus_range_mps` |
 | `CNS_PERCENTAGE_VERTICAL` | `vertical_consensus_percentage` |

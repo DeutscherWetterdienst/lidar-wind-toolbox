@@ -46,7 +46,7 @@ def _consensus_beams(
     elevation = scan.elevation_angle[indices]
     horizontal = elevation < 89
     vertical = elevation > 89
-    azimuth = (scan.azimuth_angle[indices] + parameters.azimuth_offset_deg) % 360
+    azimuth = (scan.azimuth_angle[indices] + parameters.azimuth_offset_degree) % 360
     n_horizontal = parameters.horizontal_directions or (
         parameters.number_of_directions - int(np.any(vertical))
     )
@@ -71,7 +71,7 @@ def _consensus_beams(
     sector_width = 360 / n_horizontal
     phase = float(np.nanmedian(np.mod(azimuth[horizontal], sector_width)))
     centers = (phase + np.arange(n_horizontal) * sector_width) % 360
-    excluded = np.asarray(parameters.excluded_azimuths_deg)
+    excluded = np.asarray(parameters.excluded_azimuths_degree)
     if excluded.size:
         distance = np.abs(((centers[:, None] - excluded[None, :] + 180) % 360) - 180)
         centers = centers[np.all(distance > 1e-9, axis=1)]
