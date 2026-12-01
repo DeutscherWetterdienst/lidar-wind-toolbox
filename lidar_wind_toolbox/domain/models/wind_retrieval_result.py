@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from lidar_wind_toolbox.domain.calculation.consensus import BeamConsensusResult
 from lidar_wind_toolbox.domain.models.retrieval_parameters import RetrievalParameters
 
 
@@ -46,13 +47,13 @@ class WindRetrievalResult:
         self.spectral_width = np.full_like(self.speed, np.nan)
 
     def record_consensus(
-        self,
-        time_index: int,
-        beams: np.ndarray,
-        beam_snr: np.ndarray,
-        beam_beta: np.ndarray,
-        beam_spectral_width: np.ndarray,
+        self, time_index: int, consensus_result: BeamConsensusResult
     ) -> np.ndarray:
+        beams = consensus_result.beams
+        beam_snr = consensus_result.snr_out
+        beam_beta = consensus_result.beta_out
+        beam_spectral_width = consensus_result.width_out
+
         """Reduce and store consensus diagnostics for one time bin."""
 
         arrays = (beams, beam_snr, beam_beta, beam_spectral_width)

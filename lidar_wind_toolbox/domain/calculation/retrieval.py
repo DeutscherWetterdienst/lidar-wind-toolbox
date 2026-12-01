@@ -70,30 +70,28 @@ def retrieve_array(
         if not rays.size:
             continue
 
-        (
-            beams,
-            beam_unc,
-            beam_snr,
-            beam_beta,
-            beam_spec,
-            azimuth,
-            elevation,
-        ) = beam_consensus(scan, rays, parameters, method)
+        consensus_result = beam_consensus(scan, rays, parameters, method)
 
-        if not len(beams):
+        if not len(consensus_result.beams):
             continue
 
-        valid = result.record_consensus(index, beams, beam_snr, beam_beta, beam_spec)
-        geometry = np.round(build_Amatrix(azimuth, elevation), 6)
+        valid = result.record_consensus(index, consensus_result)
+        geometry = np.round(
+            build_Amatrix(consensus_result.beam_azimuth, consensus_result.beam_elevation), 6
+        )
         for gate in range(gates):
             good = valid[:, gate]
             if good.sum() < max(3, parameters.minimum_radial_velocities):
                 continue
             matrix = geometry[good]
-            values = beams[good, gate]
+            values = consensus_result.beams[good, gate]
             estimate, *_ = np.linalg.lstsq(matrix, values, rcond=None)
             pseudoinverse = np.linalg.pinv(matrix)
-            covariance = pseudoinverse @ np.diag(np.square(beam_unc[good, gate])) @ pseudoinverse.T
+            covariance = (
+                pseudoinverse
+                @ np.diag(np.square(consensus_result.uncertainties[good, gate]))
+                @ pseudoinverse.T
+            )
             unc = np.sqrt(np.clip(np.diag(covariance), 0, None))
             predicted = matrix @ estimate
             residual = np.sum((values - predicted) ** 2)
