@@ -7,9 +7,13 @@ from typing import Any
 
 import numpy as np
 from numpy import dtype, ndarray
-from numpy.lib._function_base_impl import _InexactTimeT
 
 from lidar_wind_toolbox.domain.calculation import build_time_grid
+from lidar_wind_toolbox.domain.calculation.beam_geometry import (
+    calculate_height_bounds,
+    calculate_width,
+    extract_or_calculate_heights,
+)
 from lidar_wind_toolbox.domain.calculation.consensus import beam_consensus
 from lidar_wind_toolbox.domain.models import (
     LidarScan,
@@ -120,22 +124,3 @@ def calculate_r2(estimate, matrix, values) -> float | int | Any:
     total = np.sum((values - np.mean(values)) ** 2)
     current_r2 = np.nan if total == 0 else 1 - residual / total
     return current_r2
-
-
-def calculate_width(elevation_angles: _InexactTimeT, radial_range: ndarray) -> Any:
-    return 2 * radial_range * np.cos(np.deg2rad(elevation_angles))
-
-
-def calculate_height_bounds(elevation_angles: ndarray, range_bounds: ndarray) -> ndarray:
-    height_bounds = range_bounds.copy()
-    height_bounds *= np.sin(np.deg2rad(elevation_angles))
-    return height_bounds
-
-
-def extract_or_calculate_heights(
-    elevation_angles: ndarray, radial_range: ndarray, height_above_instrument: ndarray | None
-) -> ndarray:
-    heights = height_above_instrument if height_above_instrument is not None else radial_range
-    if height_above_instrument is None:
-        heights = radial_range * np.sin(np.deg2rad(elevation_angles))
-    return heights
