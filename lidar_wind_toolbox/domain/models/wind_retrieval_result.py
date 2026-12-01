@@ -42,7 +42,7 @@ class WindRetrievalResult:
         self.snr = np.full_like(self.speed, np.nan)
         self.snr_min = np.full_like(self.speed, np.nan)
         self.snr_max = np.full_like(self.speed, np.nan)
-        self.beta = np.full_like(self.speed, np.nan)
+        self.attenuated_backscatter_beta = np.full_like(self.speed, np.nan)
         self.spectral_width = np.full_like(self.speed, np.nan)
 
     def record_consensus(
@@ -67,7 +67,7 @@ class WindRetrievalResult:
         self.snr[time_index] = np.nanmedian(beam_snr, axis=0)
         self.snr_min[time_index] = np.nanmin(beam_snr, axis=0)
         self.snr_max[time_index] = np.nanmax(beam_snr, axis=0)
-        self.beta[time_index] = np.nanmedian(beam_beta, axis=0)
+        self.attenuated_backscatter_beta[time_index] = np.nanmedian(beam_beta, axis=0)
         self.spectral_width[time_index] = np.nanmedian(beam_spectral_width, axis=0)
         return valid
 

@@ -62,7 +62,7 @@ def test_legacy_parameters_are_typed() -> None:
     )
     assert parameters.number_of_directions == 5
     assert parameters.averaging_minutes == 10
-    assert parameters.excluded_azimuths_deg == (10.0, 20.0)
+    assert parameters.excluded_azimuths_degree == (10.0, 20.0)
 
 
 def test_wind_retrieval_result_owns_and_records_output_arrays() -> None:

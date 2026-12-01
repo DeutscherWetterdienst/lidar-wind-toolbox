@@ -115,7 +115,7 @@ def result_to_xarray(
         "qv": (("time", "height"), flag(component_quality[..., 1])),
         "qw": (("time", "height"), flag(component_quality[..., 2])),
         "binary_dir": (("time", "height"), numeric(result.binary_direction[:, sl])),
-        "beta": (("time", "height"), numeric(result.beta[:, sl])),
+        "beta": (("time", "height"), numeric(result.attenuated_backscatter_beta[:, sl])),
         "spec_w": (("time", "height"), numeric(result.spectral_width[:, sl])),
         "time_bnds": (("time", "nv"), result.time_bounds.astype(np.float64)),
         "height_bnds": (("height", "nv"), result.height_bounds[n:].astype(np.float32)),

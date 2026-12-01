@@ -7,17 +7,21 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class RetrievalParameters:
+    # scan parameter
     number_of_directions: int
+    # processing parameter
     averaging_minutes: int
     consensus_range_mps: float
     consensus_percentage: float
     snr_threshold_db: float
+    # quality control
     minimum_radial_velocities: int
     condition_number_threshold: float
     r2_threshold: float
+    # processing options
     blindzone_gates: int = 0
-    azimuth_offset_deg: float = 0.0
-    excluded_azimuths_deg: tuple[float, ...] = ()
+    azimuth_offset_degree: float = 0.0
+    excluded_azimuths_degree: tuple[float, ...] = ()
     horizontal_directions: int | None = None
     vertical_consensus_range_mps: float = 2.0
     vertical_consensus_percentage: float = 30.0
@@ -53,8 +57,8 @@ class RetrievalParameters:
             condition_number_threshold=f("CN_THRESHOLD", 100),
             r2_threshold=f("R2_THRESHOLD", 0),
             blindzone_gates=i("BLINDZONE_GATES", 0),
-            azimuth_offset_deg=f("AZIMUTH_OFFSET", f("BEARING", 0)),
-            excluded_azimuths_deg=excluded,
+            azimuth_offset_degree=f("AZIMUTH_OFFSET", f("BEARING", 0)),
+            excluded_azimuths_degree=excluded,
             horizontal_directions=(
                 i("N_HORI_DIRECTIONS") if "N_HORI_DIRECTIONS" in config else None
             ),
