@@ -43,10 +43,10 @@ def _consensus_beams(
     parameters: RetrievalParameters,
     method: RetrievalMethod,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    elevation = scan.elevation[indices]
+    elevation = scan.elevation_angle[indices]
     horizontal = elevation < 89
     vertical = elevation > 89
-    azimuth = (scan.azimuth[indices] + parameters.azimuth_offset_deg) % 360
+    azimuth = (scan.azimuth_angle[indices] + parameters.azimuth_offset_deg) % 360
     n_horizontal = parameters.horizontal_directions or (
         parameters.number_of_directions - int(np.any(vertical))
     )
@@ -77,8 +77,8 @@ def _consensus_beams(
         centers = centers[np.all(distance > 1e-9, axis=1)]
     radius = 180 / n_horizontal
     velocity = scan.radial_velocity[indices]
-    snr = scan.snr[indices]
-    beta = scan.beta[indices]
+    snr = scan.signal_to_noise_ratio[indices]
+    beta = scan.attenuated_backscatter_beta[indices]
     beams: list[np.ndarray] = []
     uncertainties: list[np.ndarray] = []
     snr_out: list[np.ndarray] = []
@@ -158,9 +158,11 @@ def retrieve_array(
     grid = build_time_grid(
         scan.time, date, parameters.averaging_minutes, parameters.utc_offset_hours
     )
-    elev = np.nanmedian(scan.elevation[scan.elevation < 89])
-    heights = scan.height if scan.height is not None else scan.range
-    if scan.height is None:
+    elev = np.nanmedian(scan.elevation_angle[scan.elevation_angle < 89])
+    heights = (
+        scan.height_above_instrument if scan.height_above_instrument is not None else scan.range
+    )
+    if scan.height_above_instrument is None:
         heights = scan.range * np.sin(np.deg2rad(elev))
     height_bounds = scan.range_bounds.copy()
     height_bounds *= np.sin(np.deg2rad(elev))

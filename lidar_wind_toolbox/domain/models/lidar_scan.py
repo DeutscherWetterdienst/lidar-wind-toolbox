@@ -12,27 +12,31 @@ class LidarScan:
     """Normalized level-1 observations represented exclusively by ndarrays."""
 
     time: np.ndarray
-    azimuth: np.ndarray
-    elevation: np.ndarray
-    radial_velocity: np.ndarray
-    snr: np.ndarray
-    beta: np.ndarray
+    # Coordinates
+    azimuth_angle: np.ndarray
+    elevation_angle: np.ndarray
     range: np.ndarray
+    # Measured values
+    radial_velocity: np.ndarray
+    signal_to_noise_ratio: np.ndarray
+    attenuated_backscatter_beta: np.ndarray
     range_bounds: np.ndarray
     spectral_width: np.ndarray | None = None
-    prf: float | None = None
+    # Scan parameters
+    pulse_repetition_frequency: float | None = None
     samples_per_gate: float | None = None
     bandwidth: float | None = None
     gate_length: float | None = None
-    height: np.ndarray | None = None
+    # Optional coordinates
+    height_above_instrument: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         ray_count, gate_count = self.radial_velocity.shape
-        for name in ("time", "azimuth", "elevation"):
+        for name in ("time", "azimuth_angle", "elevation_angle"):
             value = np.asarray(getattr(self, name))
             if value.shape != (ray_count,):
                 raise ValueError(f"{name} must have shape ({ray_count},), got {value.shape}")
-        for name in ("snr", "beta"):
+        for name in ("signal_to_noise_ratio", "attenuated_backscatter_beta"):
             value = np.asarray(getattr(self, name))
             if value.shape != (ray_count, gate_count):
                 raise ValueError(f"{name} must match radial_velocity shape")

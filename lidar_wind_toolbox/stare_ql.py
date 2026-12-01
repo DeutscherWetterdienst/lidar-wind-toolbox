@@ -64,7 +64,7 @@ def _setup_time_axis(ax):
 def _prepare_time_height(ds, max_height=None):
     ds_plot = ds
     if max_height is not None and "height" in ds_plot.coords:
-        ds_plot = ds_plot.sel(height=ds_plot.height <= max_height)
+        ds_plot = ds_plot.sel(height=ds_plot.height_above_instrument <= max_height)
     return ds_plot
 
 
@@ -494,7 +494,7 @@ def _plot_stare_single_panel(
 
 def quicklook_stare_epsilon(ds, date_chosen, confDict, savefig=True):
     time_mean = pd.to_datetime(ds.time.data)
-    height = ds.height.data
+    height = ds.height_above_instrument.data
     Z = np.array(ds.epsilon.data, dtype=float)
 
     vmin = float(confDict.get("STARE_QL_EPS_MIN", 1e-5))
@@ -571,7 +571,7 @@ def quicklook_stare_epsilon(ds, date_chosen, confDict, savefig=True):
 
 def quicklook_stare_atmospheric_variance(ds, date_chosen, confDict, savefig=True):
     time_mean = pd.to_datetime(ds.time.data)
-    height = ds.height.data
+    height = ds.height_above_instrument.data
     Z = np.array(ds.atmospheric_variance.data, dtype=float)
 
     vmin = float(confDict.get("STARE_QL_VAR_MIN", 1e-4))
@@ -600,7 +600,7 @@ def quicklook_stare_atmospheric_variance(ds, date_chosen, confDict, savefig=True
 
 def quicklook_stare_wmean(ds, date_chosen, confDict, savefig=True):
     time_mean = pd.to_datetime(ds.time.data)
-    height = ds.height.data
+    height = ds.height_above_instrument.data
     Z = np.array(ds.w_mean.data, dtype=float)
 
     wmax = float(confDict.get("STARE_QL_WMEAN_ABS", 2.0))

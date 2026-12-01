@@ -14,11 +14,11 @@ from lidar_wind_toolbox.domain.models import (
 def test_lidar_scan_validates_array_contract() -> None:
     scan = LidarScan(
         time=np.array(["2024-01-01T00:00:00"], dtype="datetime64[s]"),
-        azimuth=np.array([0.0]),
-        elevation=np.array([75.0]),
+        azimuth_angle=np.array([0.0]),
+        elevation_angle=np.array([75.0]),
         radial_velocity=np.zeros((1, 2)),
-        snr=np.ones((1, 2)),
-        beta=np.ones((1, 2)),
+        signal_to_noise_ratio=np.ones((1, 2)),
+        attenuated_backscatter_beta=np.ones((1, 2)),
         range=np.array([100.0, 200.0]),
         range_bounds=np.array([[75.0, 125.0], [175.0, 225.0]]),
     )
@@ -27,11 +27,11 @@ def test_lidar_scan_validates_array_contract() -> None:
     with pytest.raises(ValueError, match="snr"):
         LidarScan(
             time=scan.time,
-            azimuth=scan.azimuth,
-            elevation=scan.elevation,
+            azimuth_angle=scan.azimuth_angle,
+            elevation_angle=scan.elevation_angle,
             radial_velocity=scan.radial_velocity,
-            snr=np.ones((2, 2)),
-            beta=scan.beta,
+            signal_to_noise_ratio=np.ones((2, 2)),
+            attenuated_backscatter_beta=scan.attenuated_backscatter_beta,
             range=scan.range,
             range_bounds=scan.range_bounds,
         )
