@@ -163,10 +163,10 @@ def retrieve_array(
 
     elevation_angles = np.nanmedian(scan.elevation_angle[scan.elevation_angle < 89])
     heights = extract_or_calculate_heights(elevation_angles, scan)
+    height_bounds = calculate_height_bounds(elevation_angles, scan)
 
-    height_bounds = scan.range_bounds.copy()
-    height_bounds *= np.sin(np.deg2rad(elevation_angles))
     width = 2 * scan.range * np.cos(np.deg2rad(elevation_angles))
+
     result = WindRetrievalResult(
         time=grid.timestamps,
         time_bounds=grid.bounds,
@@ -174,6 +174,7 @@ def retrieve_array(
         height_bounds=height_bounds,
         horizontal_width=width,
     )
+
     for index in range(result.time.size):
         rays = np.flatnonzero(grid.sample_bin == index)
         if not rays.size:
@@ -224,6 +225,12 @@ def retrieve_array(
             )
     result.finalize_quality(parameters)
     return result
+
+
+def calculate_height_bounds(elevation_angles: _InexactTimeT, scan: LidarScan) -> ndarray:
+    height_bounds = scan.range_bounds.copy()
+    height_bounds *= np.sin(np.deg2rad(elevation_angles))
+    return height_bounds
 
 
 def extract_or_calculate_heights(elevation_angles: _InexactTimeT, scan: LidarScan) -> ndarray:
