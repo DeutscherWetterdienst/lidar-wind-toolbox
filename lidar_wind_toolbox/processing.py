@@ -84,9 +84,9 @@ def read_windcube_scan_files_bytes(
             context=context,
             reader_settings=reader_settings,
         ),
-        processing_day,
         data_from,
         data_to,
+        processing_day,
     )
 
 
