@@ -17,6 +17,9 @@ from lidar_wind_toolbox import (
 from lidar_wind_toolbox.main_proc import write_netcdf
 from lidar_wind_toolbox.processing import process_windcube_vad_files
 
+filename = "windCube_by_test.nc"
+file_path = Path(__file__).parent.parent / "__testdata__" / "windcube" / "output" / filename
+
 
 def test_level_1_to_level_2() -> None:
 
@@ -94,12 +97,8 @@ def test_level_1_to_level_2() -> None:
         data_from=data_from,
         data_to=data_to,
     )
-    filename = "windCube_by_test.nc"
-    file_path = Path(__file__).parent.parent / "__testdata__" / "windcube" / "output" / filename
-    write_netcdf(level_2, file_path, {})
 
-    with open(expected_level_2_path, "rb") as f:
-        level_2_dataset = xr.open_dataset(f.read())
+    write_netcdf(level_2, file_path, {})
 
     total_number_of_differences = compare(
         file_path,
@@ -109,7 +108,20 @@ def test_level_1_to_level_2() -> None:
         show_attributes=True,
     )
 
-    level_2
+
+def test_assert_dataset_content() -> None:
+    expected_level_2_path = expected_level_2_file_path()
+
+    with open(expected_level_2_path, "rb") as f:
+        expected_level_2_dataset = xr.open_dataset(f.read())
+    with open(file_path, "rb") as f:
+        created_level_2_dataset = xr.open_dataset(f.read())
+    au = created_level_2_dataset["u"]
+    bu = expected_level_2_dataset["u"]
+
+    au.values - bu.values
+
+    created_level_2_dataset, expected_level_2_dataset
 
 
 def read_test_level_1_files() -> list[bytes]:
