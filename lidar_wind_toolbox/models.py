@@ -131,6 +131,7 @@ class WindCubeLevel1ReaderSettings:
     pulses_per_direction: int
     pulse_repetition_frequency_hz: float
     fft_points: int
+    range_gate_length: int | None = None
     focus_m: float | None = None
 
     def __post_init__(self) -> None:

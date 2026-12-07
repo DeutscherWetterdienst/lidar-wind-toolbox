@@ -1,6 +1,5 @@
 import datetime
 import re
-from io import BytesIO, TextIOWrapper
 
 import numpy as np
 import pandas as pd
@@ -16,92 +15,65 @@ from lidar_wind_toolbox.retrieval.uncertainty import calc_sigma_single
 
 
 def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
-    with TextIOWrapper(BytesIO(file_content), encoding="utf-8") as infile:
-        header_info = True
-        mheader = {}
-        for line in infile:
-            if line.startswith("****"):
-                header_info = False
-                ## Adjust header in order to extract data formats more easily
-                ## 1st for 'Data line 1' , i.e. time of beam etc.
-                tmp = [x.split() for x in mheader["Data line 1"].split("  ")]
-                if len(tmp) > 3:
-                    tmp.append(" ".join([tmp[2][2], tmp[2][3]]))
-                    tmp.append(" ".join([tmp[2][4], tmp[2][5]]))
-                tmp[0] = " ".join(tmp[0])
-                tmp[1] = " ".join(tmp[1])
-                tmp[2] = " ".join([tmp[2][0], tmp[2][1]])
-                mheader["Data line 1"] = tmp
-                tmp = mheader["Data line 1 (format)"].split(",1x,")
-                tmp.append(tmp[-1])
-                tmp.append(tmp[-1])
-                mheader["Data line 1 (format)"] = tmp
-                ## Adjust header in order to extract data formats more easily
-                ## 2st for 'Data line 2' , i.e. actual data
-                tmp = [x.split() for x in mheader["Data line 2"].split("  ")]
-                tmp[0] = " ".join(tmp[0])
-                tmp[1] = " ".join(tmp[1])
-                tmp[2] = " ".join(tmp[2])
-                tmp[3] = " ".join(tmp[3])
-                mheader["Data line 2"] = tmp
-                tmp = mheader["Data line 2 (format)"].split(",1x,")
-                mheader["Data line 2 (format)"] = tmp
-                ## start counter for time and range gates
-                counter_jj = 0
-                continue  # stop the loop and continue with the next line
+    infile = file_content.decode("utf-8")
 
-            tmp = hpl_switch(header_info, line)
-            ## this temporary variable indicates whether the a given data line includes
-            # the spectral width or not, so 2d information can be distinguished from
-            # 1d information.
-            indicator = len(line[:10].split())
+    header_info = True
+    mheader = {}
+    for line in infile.splitlines():
+        if line.startswith("****"):
+            header_info = False
+            ## Adjust header in order to extract data formats more easily
+            ## 1st for 'Data line 1' , i.e. time of beam etc.
+            tmp = [x.split() for x in mheader["Data line 1"].split("  ")]
+            if len(tmp) > 3:
+                tmp.append(" ".join([tmp[2][2], tmp[2][3]]))
+                tmp.append(" ".join([tmp[2][4], tmp[2][5]]))
+            tmp[0] = " ".join(tmp[0])
+            tmp[1] = " ".join(tmp[1])
+            tmp[2] = " ".join([tmp[2][0], tmp[2][1]])
+            mheader["Data line 1"] = tmp
+            tmp = mheader["Data line 1 (format)"].split(",1x,")
+            tmp.append(tmp[-1])
+            tmp.append(tmp[-1])
+            mheader["Data line 1 (format)"] = tmp
+            ## Adjust header in order to extract data formats more easily
+            ## 2st for 'Data line 2' , i.e. actual data
+            tmp = [x.split() for x in mheader["Data line 2"].split("  ")]
+            tmp[0] = " ".join(tmp[0])
+            tmp[1] = " ".join(tmp[1])
+            tmp[2] = " ".join(tmp[2])
+            tmp[3] = " ".join(tmp[3])
+            mheader["Data line 2"] = tmp
+            tmp = mheader["Data line 2 (format)"].split(",1x,")
+            mheader["Data line 2 (format)"] = tmp
+            ## start counter for time and range gates
+            counter_jj = 0
+            continue  # stop the loop and continue with the next line
 
-            if header_info:
-                try:
-                    if tmp[0][0:1] == "i":
-                        tmp_tmp = {"Data line 2 (format)": tmp[0]}
-                    else:
-                        tmp_tmp = {tmp[0]: tmp[1]}
-                except Exception:
-                    if tmp[0][0] == "f":
-                        tmp_tmp = {"Data line 1 (format)": tmp[0]}
-                    else:
-                        tmp_tmp = {"blank": "nothing"}
-                mheader.update(tmp_tmp)
-            elif not header_info:
-                if counter_jj == 0:
-                    n_o_rays = (
-                        len(TextIOWrapper(file_content, encoding="utf-8").read().splitlines()) - 17
-                    ) // (int(mheader["Number of gates"]) + 1)
-                    mbeam = np.recarray(
-                        (n_o_rays,),
-                        dtype=np.dtype(
-                            [
-                                ("time", "f8"),
-                                ("azimuth", "f4"),
-                                ("elevation", "f4"),
-                                ("pitch", "f4"),
-                                ("roll", "f4"),
-                            ]
-                        ),
-                    )
-                    mdata = np.recarray(
-                        (n_o_rays, int(mheader["Number of gates"])),
-                        dtype=np.dtype(
-                            [
-                                ("range gate", "i2"),
-                                ("velocity", "f4"),
-                                ("snrp1", "f4"),
-                                ("beta", "f4"),
-                                ("dels", "f4"),
-                            ]
-                        ),
-                    )
-                    mdata[:, :] = np.full(mdata.shape, -999.0)
+        tmp = hpl_switch(header_info, line)
+        ## this temporary variable indicates whether the a given data line includes
+        # the spectral width or not, so 2d information can be distinguished from
+        # 1d information.
+        indicator = len(line[:10].split())
 
-                # store tmp in time array
-                if indicator == 1:
-                    dt = np.dtype(
+        if header_info:
+            try:
+                if tmp[0][0:1] == "i":
+                    tmp_tmp = {"Data line 2 (format)": tmp[0]}
+                else:
+                    tmp_tmp = {tmp[0]: tmp[1]}
+            except Exception:
+                if tmp[0][0] == "f":
+                    tmp_tmp = {"Data line 1 (format)": tmp[0]}
+                else:
+                    tmp_tmp = {"blank": "nothing"}
+            mheader.update(tmp_tmp)
+        elif not header_info:
+            if counter_jj == 0:
+                n_o_rays = (len(infile.splitlines()) - 17) // (int(mheader["Number of gates"]) + 1)
+                mbeam = np.recarray(
+                    (n_o_rays,),
+                    dtype=np.dtype(
                         [
                             ("time", "f8"),
                             ("azimuth", "f4"),
@@ -109,15 +81,11 @@ def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
                             ("pitch", "f4"),
                             ("roll", "f4"),
                         ]
-                    )
-                    if len(tmp) < 4:
-                        tmp.extend(["-999"] * 2)
-                    if counter_jj < n_o_rays:
-                        mbeam[counter_jj] = np.array(tuple(tmp), dtype=dt)
-                        counter_jj = counter_jj + 1
-                # store tmp in range gate array
-                elif indicator == 2:
-                    dt = np.dtype(
+                    ),
+                )
+                mdata = np.recarray(
+                    (n_o_rays, int(mheader["Number of gates"])),
+                    dtype=np.dtype(
                         [
                             ("range gate", "i2"),
                             ("velocity", "f4"),
@@ -125,14 +93,44 @@ def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
                             ("beta", "f4"),
                             ("dels", "f4"),
                         ]
-                    )
-                    ii_index = np.array(tmp[0], dtype=dt[0])
+                    ),
+                )
+                mdata[:, :] = np.full(mdata.shape, -999.0)
 
-                    if len(tmp) == 4:
-                        tmp.append("-999")
-                        mdata[counter_jj - 1, ii_index] = np.array(tuple(tmp), dtype=dt)
-                    elif len(tmp) == 5:
-                        mdata[counter_jj - 1, ii_index] = np.array(tuple(tmp), dtype=dt)
+            # store tmp in time array
+            if indicator == 1:
+                dt = np.dtype(
+                    [
+                        ("time", "f8"),
+                        ("azimuth", "f4"),
+                        ("elevation", "f4"),
+                        ("pitch", "f4"),
+                        ("roll", "f4"),
+                    ]
+                )
+                if len(tmp) < 4:
+                    tmp.extend(["-999"] * 2)
+                if counter_jj < n_o_rays:
+                    mbeam[counter_jj] = np.array(tuple(tmp), dtype=dt)
+                    counter_jj = counter_jj + 1
+            # store tmp in range gate array
+            elif indicator == 2:
+                dt = np.dtype(
+                    [
+                        ("range gate", "i2"),
+                        ("velocity", "f4"),
+                        ("snrp1", "f4"),
+                        ("beta", "f4"),
+                        ("dels", "f4"),
+                    ]
+                )
+                ii_index = np.array(tmp[0], dtype=dt[0])
+
+                if len(tmp) == 4:
+                    tmp.append("-999")
+                    mdata[counter_jj - 1, ii_index] = np.array(tuple(tmp), dtype=dt)
+                elif len(tmp) == 5:
+                    mdata[counter_jj - 1, ii_index] = np.array(tuple(tmp), dtype=dt)
 
     # set time information
     time_tmp = (
