@@ -47,6 +47,7 @@ def beam_consensus(
     width_out: list[np.ndarray] = []
     beam_azimuth: list[float] = []
     beam_elevation: list[float] = []
+
     for center in centers:
         mask = horizontal & (np.abs(((azimuth - center + 180) % 360) - 180) <= radius)
         if not np.any(mask):
@@ -65,7 +66,9 @@ def beam_consensus(
         selected_values = np.where(selected, snr[mask], np.nan)
         snr_out.append(np.nanmean(selected_values, axis=0))
         beta_out.append(np.nanmean(np.where(selected, beta[mask], np.nan), axis=0))
-        width_out.append(np.nanmean(np.where(selected, _width(scan, mask), np.nan), axis=0))
+        width_out.append(
+            np.nanmean(np.where(selected, _width(scan, mask, indices), np.nan), axis=0)
+        )
         beam_azimuth.append(float(center))
         beam_elevation.append(float(np.median(elevation[mask])))
     if np.any(vertical):
@@ -83,9 +86,12 @@ def beam_consensus(
         uncertainties.append(uncertainty)
         snr_out.append(np.nanmean(np.where(selected, snr[mask], np.nan), axis=0))
         beta_out.append(np.nanmean(np.where(selected, beta[mask], np.nan), axis=0))
-        width_out.append(np.nanmean(np.where(selected, _width(scan, mask), np.nan), axis=0))
+        width_out.append(
+            np.nanmean(np.where(selected, _width(scan, mask, indices), np.nan), axis=0)
+        )
         beam_azimuth.append(0.0)
         beam_elevation.append(90.0)
+
     return BeamConsensusResult(
         beams=np.asarray(beams),
         uncertainties=np.asarray(uncertainties),
@@ -116,7 +122,8 @@ def _velocity_half_range(scan: LidarScan, method: RetrievalMethod) -> float:
     return float(scan.bandwidth or np.nanmax(np.abs(scan.radial_velocity)))
 
 
-def _width(scan: LidarScan, mask: np.ndarray) -> np.ndarray:
+def _width(scan: LidarScan, azimuth_mask: np.ndarray, indices: np.ndarray) -> np.ndarray:
+    rays_of_azimuth_indices = indices[azimuth_mask]
     if scan.spectral_width is None:
-        return np.full((int(np.count_nonzero(mask)), scan.radial_velocity.shape[1]), np.nan)
-    return scan.spectral_width[mask]
+        return np.full((int(np.count_nonzero(azimuth_mask)), scan.radial_velocity.shape[1]), np.nan)
+    return scan.spectral_width[rays_of_azimuth_indices]
