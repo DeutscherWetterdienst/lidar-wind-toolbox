@@ -41,8 +41,10 @@ class LidarScan:
             if value.shape != (ray_count, gate_count):
                 raise ValueError(f"{name} must match radial_velocity shape")
         if self.radial_range.shape != (gate_count,):
-            raise ValueError("range must have one value per gate")
+            raise ValueError(f"range must have one value per gate, found {self.radial_range.shape}")
         if self.range_bounds.shape != (gate_count, 2):
-            raise ValueError("range_bounds must have shape (gate, 2)")
+            raise ValueError(
+                f"range_bounds must have shape ({gate_count}, 2), found {self.range_bounds.shape}"
+            )
         if self.spectral_width is not None and self.spectral_width.shape != (ray_count, gate_count):
             raise ValueError("spectral_width must match radial_velocity shape")
