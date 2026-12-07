@@ -3,7 +3,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal, Optional
 
 InstrumentSystem = Literal["windcube", "halo"]
-ScanType = Literal["dbs", "vad", "fixed_vad", "stare", "rhi", "ppi"]
+ScanType = Literal["dbs", "vad", "fixed_vad", "stare", "rhi", "ppi", "vad_TP"]
 
 
 @dataclass(frozen=True)

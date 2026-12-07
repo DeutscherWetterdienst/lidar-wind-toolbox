@@ -8,14 +8,15 @@ from typing import Any
 import numpy as np
 from numpy import dtype, ndarray
 
-from lidar_wind_toolbox.domain.calculation import build_time_grid
 from lidar_wind_toolbox.domain.calculation.beam_geometry import (
     calculate_height_bounds,
     calculate_width,
     extract_or_calculate_heights,
 )
-from lidar_wind_toolbox.domain.calculation.consensus import BeamConsensusResult, beam_consensus
+from lidar_wind_toolbox.domain.calculation.consensus import beam_consensus
 from lidar_wind_toolbox.domain.calculation.solver import calculate_r2, solve_retrieval
+from lidar_wind_toolbox.domain.calculation.time_grid import build_time_grid
+from lidar_wind_toolbox.domain.calculation.types import BeamConsensusResult
 from lidar_wind_toolbox.domain.models import (
     LidarScan,
     RetrievalMethod,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from lidar_wind_toolbox.domain.calculation.consensus import BeamConsensusResult
+from lidar_wind_toolbox.domain.calculation.types import BeamConsensusResult
 from lidar_wind_toolbox.domain.models.retrieval_parameters import RetrievalParameters
 
 
