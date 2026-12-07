@@ -98,6 +98,7 @@ def test_level_1_to_level_2() -> None:
 def read_test_level_1_files() -> list[bytes]:
     file_path = Path(__file__).parent.parent / "__testdata__" / "windcube" / "input"
     filenames = os.listdir(file_path)
+    filenames.sort()
     file_contents: list[bytes] = []
 
     for filename in filenames:

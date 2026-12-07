@@ -35,6 +35,7 @@ def retrieve_array(
     date: datetime,
     method: RetrievalMethod,
 ) -> WindRetrievalResult:
+    # Todo: Should be only between to and from date
     time_grid = build_time_grid(
         scan.time, date, parameters.averaging_minutes, parameters.utc_offset_hours
     )
@@ -78,11 +79,16 @@ def solve_for_one_time_step(
 ) -> None:
     gates = scan.radial_velocity.shape[1]
 
+    # Find relevant rays for the time step for each azimuth
     rays = np.flatnonzero(grid.sample_bin == time_index)
     if not rays.size:
         return
 
+    # For one 10 minute time range
+    # * for each : the averaged wind measurement x gate height
+    # # of rays x # of gates
     consensus_result = beam_consensus(scan, rays, parameters, method)
+
     if not len(consensus_result.beams):
         return
 
