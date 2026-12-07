@@ -4,10 +4,9 @@ from typing import Any
 
 import numpy as np
 from numpy import ndarray
-from numpy.lib._function_base_impl import _InexactTimeT
 
 
-def calculate_width(elevation_angles: _InexactTimeT, radial_range: ndarray) -> Any:
+def calculate_width(elevation_angles: ndarray, radial_range: ndarray) -> Any:
     return 2 * radial_range * np.cos(np.deg2rad(elevation_angles))
 
 
