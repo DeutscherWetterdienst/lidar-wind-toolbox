@@ -2,7 +2,9 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+import xarray as xr
 from dateutil.tz import tzutc
+from ncompare import compare
 
 from lidar_wind_toolbox import (
     InstrumentMetadata,
@@ -12,13 +14,14 @@ from lidar_wind_toolbox import (
     WindCubeLevel1ReaderSettings,
     WindRetrievalSettings,
 )
+from lidar_wind_toolbox.main_proc import write_netcdf
 from lidar_wind_toolbox.processing import process_windcube_vad_files
 
 
 def test_level_1_to_level_2() -> None:
 
     start_time = datetime(2026, 10, 25, 0, 0, 0, tzinfo=tzutc())
-    end_time = datetime(2026, 10, 25, 2, 0, 0, tzinfo=tzutc())
+    end_time = datetime(2026, 10, 25, 1, 0, 0, tzinfo=tzutc())
 
     files = read_test_level_1_files()
     context = ProcessingContext(
@@ -82,14 +85,28 @@ def test_level_1_to_level_2() -> None:
     data_from = start_time
     data_to = end_time
 
-    expected_level_2 = None
+    expected_level_2_path = expected_level_2_file_path()
 
-    level_2 = process_windcube_vad_files(
+    level_1, level_2 = process_windcube_vad_files(
         files,
         context=context,
         reader_settings=reader_settings,
         data_from=data_from,
         data_to=data_to,
+    )
+    filename = "windCube_by_test.nc"
+    file_path = Path(__file__).parent.parent / "__testdata__" / "windcube" / "output" / filename
+    write_netcdf(level_2, file_path, {})
+
+    with open(expected_level_2_path, "rb") as f:
+        level_2_dataset = xr.open_dataset(f.read())
+
+    total_number_of_differences = compare(
+        file_path,
+        expected_level_2_path,
+        only_diffs=True,
+        show_chunks=True,
+        show_attributes=True,
     )
 
     level_2
@@ -106,3 +123,10 @@ def read_test_level_1_files() -> list[bytes]:
             file_contents.append(f.read())
 
     return file_contents
+
+
+def expected_level_2_file_path() -> Path:
+    filename = "windCube_OUT_LEVEL2_sups_inst_VAD_1109_l2_wind_v00_20261025.nc"
+    file_path = Path(__file__).parent.parent / "__testdata__" / "windcube" / "output" / filename
+
+    return file_path
