@@ -123,12 +123,15 @@ def process_windcube_vad_files(
         data_from=data_from,
         data_to=data_to,
     )
-    level2 = retrieve_windcube_vad(level1, context, True)
+    level2 = retrieve_windcube_vad(level1, context, True, reader_settings)
     return level1, level2
 
 
 def retrieve_windcube_vad(
-    dataset: xr.Dataset, context: ProcessingContext, skip_window_validation: bool = False
+    dataset: xr.Dataset,
+    context: ProcessingContext,
+    skip_window_validation: bool = False,
+    reader_settings=WindCubeLevel1ReaderSettings,
 ) -> xr.Dataset:
     """Retrieve a daily Level-2 WindCube VAD product.
 
@@ -162,6 +165,7 @@ def retrieve_windcube_vad(
     legacy_config = _legacy_config(
         context,
         number_of_gates=number_of_gates,
+        range_gate_length=reader_settings.range_gate_length,
     )
 
     processing_day = context.window.start.astimezone(UTC).replace(tzinfo=None)
@@ -271,6 +275,7 @@ def _legacy_config(
     context: ProcessingContext,
     *,
     number_of_gates: int,
+    range_gate_length: int,
 ) -> dict[str, str]:
     """Translate typed settings for the legacy retrieval implementation.
 
@@ -297,6 +302,7 @@ def _legacy_config(
         "CN_THRESHOLD": _fmt(context.retrieval.condition_number_threshold),
         "CNS_RANGE": _fmt(context.retrieval.consensus_range_mps),
         "CNS_PERCENTAGE": _fmt(context.retrieval.consensus_percentage),
+        "RANGE_GATE_LENGTH": str(range_gate_length),
         "SNR_THRESHOLD": _fmt(context.retrieval.snr_threshold_db),
         "N_VRAD_THRESHOLD": str(context.retrieval.minimum_radial_velocities),
         "R2_THRESHOLD": str(context.retrieval.r2_threshold),

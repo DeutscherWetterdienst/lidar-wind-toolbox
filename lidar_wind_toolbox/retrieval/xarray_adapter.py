@@ -12,9 +12,14 @@ from lidar_wind_toolbox.domain.models import (
 )
 
 
-def halo_scan(dataset: xr.Dataset) -> LidarScan:
+def halo_scan(dataset: xr.Dataset, range_gate_length: int) -> LidarScan:
     elevation = 90 - np.asarray(dataset["zenith"].data)
     radial = np.asarray(dataset["dv"].data)
+
+    range_values = np.asarray(dataset["range"].data)
+    calculated_height = np.sin(np.deg2rad(elevation))
+    height = np.nanmedian(calculated_height) * range_values
+
     return LidarScan(
         time=np.asarray(dataset["time"].data),
         azimuth_angle=np.asarray(dataset["azi"].data),
@@ -28,6 +33,8 @@ def halo_scan(dataset: xr.Dataset) -> LidarScan:
         pulse_repetition_frequency=float(np.asarray(dataset["prf"].data)),
         samples_per_gate=float(np.asarray(dataset["nsmpl"].data)),
         bandwidth=float(np.asarray(dataset["nqv"].data)),
+        height_above_instrument=height,
+        gate_length=range_gate_length,
     )
 
 

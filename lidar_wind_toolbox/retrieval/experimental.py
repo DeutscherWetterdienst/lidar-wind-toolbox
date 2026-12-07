@@ -22,7 +22,8 @@ from lidar_wind_toolbox.retrieval.xarray_adapter import (
 def lvl2vad_standard(
     ds: xr.Dataset, date_chosen: datetime.datetime, confDict: dict[str, str]
 ) -> xr.Dataset:
-    scan = halo_scan(ds)
+    range_gate_length = int(confDict["RANGE_GATE_LENGTH"])
+    scan = halo_scan(ds, range_gate_length)
     parameters = RetrievalParameters.from_legacy_config(confDict, scan.radial_velocity.shape[1])
     result = retrieve_array(scan, parameters, date_chosen, RetrievalMethod.STANDARD_VAD)
     return result_to_xarray(result, confDict)
