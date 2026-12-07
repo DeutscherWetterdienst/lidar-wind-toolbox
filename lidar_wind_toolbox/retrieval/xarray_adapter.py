@@ -36,11 +36,13 @@ def windcube_scan(dataset: xr.Dataset) -> LidarScan:
     range_values = np.asarray(dataset["range"].data)
     gate_length = float(np.asarray(dataset["range_gate_length"].data))
     if "measurement_height" in dataset:
-        height = np.asarray(dataset["measurement_height"].data).reshape(-1)
-        height = np.broadcast_to(height[0], range_values.shape).copy()
+        measurement_height = np.asarray(dataset["measurement_height"].data)
+        height = np.broadcast_to(measurement_height[0], range_values[0].shape).copy()
     else:
-        height = np.sin(np.deg2rad(np.asarray(dataset["elevation"].data)))
-        height = np.nanmedian(height) * range_values
+        calculated_height = np.sin(np.deg2rad(np.asarray(dataset["elevation"].data)))
+        height = np.nanmedian(calculated_height) * range_values
+    range_bounds = np.column_stack((height - gate_length / 2, height + gate_length / 2))
+    radial_range = np.broadcast_to(range_values[0], range_values[0].shape).copy()
     return LidarScan(
         time=np.asarray(dataset["time"].data).astype("datetime64[s]"),
         azimuth_angle=np.asarray(dataset["azimuth"].data),
@@ -52,8 +54,8 @@ def windcube_scan(dataset: xr.Dataset) -> LidarScan:
             if "relative_beta" in dataset
             else np.ones_like(radial)
         ),
-        radial_range=range_values,
-        range_bounds=np.column_stack((height - gate_length / 2, height + gate_length / 2)),
+        radial_range=radial_range,
+        range_bounds=range_bounds,
         spectral_width=(
             np.asarray(dataset["doppler_spectrum_width"].data)
             if "doppler_spectrum_width" in dataset
