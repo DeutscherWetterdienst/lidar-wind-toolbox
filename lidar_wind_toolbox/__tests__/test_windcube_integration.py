@@ -37,8 +37,8 @@ def test_level_1_to_level_2() -> None:
             azimuth_offset_deg=0,
             excluded_azimuths_deg=(),
             horizontal_directions=12,
-            vertical_consensus_range_mps=0,
-            vertical_consensus_percentage=0,
+            vertical_consensus_range_mps=2.0,
+            vertical_consensus_percentage=30.0,
             vertical_snr_threshold_db=0,
         ),
         instrument=InstrumentMetadata(
@@ -67,7 +67,7 @@ def test_level_1_to_level_2() -> None:
             references=None,
             data_blocking_status=None,
         ),
-        scan_type="vad_TP",
+        scan_type="vad",
         processing_version="00",
         processed_at=end_time,
     )
@@ -92,9 +92,16 @@ def test_level_1_to_level_2() -> None:
         data_to=data_to,
     )
 
+    level_2
+
 
 def read_test_level_1_files() -> list[bytes]:
     file_path = Path(__file__).parent.parent / "__testdata__" / "windcube" / "input"
     filenames = os.listdir(file_path)
+    file_contents: list[bytes] = []
 
-    return []
+    for filename in filenames:
+        with open(file_path / filename, "rb") as f:
+            file_contents.append(f.read())
+
+    return file_contents
