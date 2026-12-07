@@ -17,8 +17,8 @@ from lidar_wind_toolbox import (
 from lidar_wind_toolbox.main_proc import write_netcdf
 from lidar_wind_toolbox.processing import process_windcube_vad_files
 
-filename = "windCube_by_test.nc"
-file_path = Path(__file__).parent.parent / "__testdata__" / "windcube" / "output" / filename
+filename = "streamline_by_test.nc"
+file_path = Path(__file__).parent.parent / "__testdata__" / "streamline" / "output" / filename
 
 
 def test_level_1_to_level_2() -> None:
@@ -38,7 +38,7 @@ def test_level_1_to_level_2() -> None:
             minimum_radial_velocities=18,
             condition_number_threshold=1.6,
             r2_threshold=0.95,
-            blindzone_gates=0,
+            blindzone_gates=1,
             use_experimental_retrieval=False,
             azimuth_offset_deg=0,
             excluded_azimuths_deg=(),
@@ -120,7 +120,7 @@ def test_assert_dataset_content() -> None:
     au = created_level_2_dataset["u"]
     bu = expected_level_2_dataset["u"]
 
-    au.values - bu.values
+    diff_ = au.values - bu.values
 
     created_level_2_dataset, expected_level_2_dataset
 
@@ -139,7 +139,7 @@ def read_test_level_1_files() -> list[bytes]:
 
 
 def expected_level_2_file_path() -> Path:
-    filename = "windCube_OUT_LEVEL2_sups_inst_VAD_1109_l2_wind_v00_20261025.nc"
-    file_path = Path(__file__).parent.parent / "__testdata__" / "windcube" / "output" / filename
+    filename = "sups_rao_dlidVAD24_all24_30min_v04_20210301.nc"
+    file_path = Path(__file__).parent.parent / "__testdata__" / "streamline" / "output" / filename
 
     return file_path
