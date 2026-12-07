@@ -12,7 +12,6 @@ from lidar_wind_toolbox.hpl_files import hpl_files
 from lidar_wind_toolbox.main_proc import process_dataset
 from lidar_wind_toolbox.metadata import add_global_metadata
 from lidar_wind_toolbox.models import ProcessingContext, WindCubeLevel1ReaderSettings
-from lidar_wind_toolbox.validation import validate_normalized_windcube_level1
 
 
 def read_windcube_scan_files(
@@ -63,10 +62,10 @@ def read_windcube_scan_files_bytes(
 ) -> xr.Dataset:
     """Read and normalize WindCube scan files into the internal retrieval dataset."""
 
-    if context.instrument.system != "windcube":
-        raise UnsupportedScanTypeError(
-            f"read_windcube_scan_files requires a WindCube context, got {context.instrument.system!r}"
-        )
+    # if context.instrument.system != "windcube":
+    #     raise UnsupportedScanTypeError(
+    #         f"read_windcube_scan_files requires a WindCube context, got {context.instrument.system!r}"
+    #     )
 
     if context.scan_type != "vad":
         raise UnsupportedScanTypeError(
@@ -138,10 +137,10 @@ def retrieve_windcube_vad(
     output to stdout.
     """
 
-    if context.instrument.system != "windcube":
-        raise UnsupportedScanTypeError(
-            f"retrieve_windcube_vad requires a WindCube context, got {context.instrument.system!r}"
-        )
+    # if context.instrument.system != "windcube":
+    #     raise UnsupportedScanTypeError(
+    #         f"retrieve_windcube_vad requires a WindCube context, got {context.instrument.system!r}"
+    #     )
 
     if context.scan_type != "vad":
         raise UnsupportedScanTypeError(
@@ -150,9 +149,15 @@ def retrieve_windcube_vad(
 
     if not skip_window_validation:
         _validate_daily_window(context)
-    validate_normalized_windcube_level1(dataset)
+    # Todo: make validation etc depending on instrument type or so
+    # validate_normalized_windcube_level1(dataset)
 
-    number_of_gates = int(dataset["radial_wind_speed"].shape[1])
+    if "radial_wind_speed" in dataset:
+        number_of_gates = int(dataset["radial_wind_speed"].shape[1])
+    elif "dv" in dataset:
+        number_of_gates = int(dataset["dv"].shape[1])
+    else:
+        raise ValueError("Could not get a source for the number of gates")
 
     legacy_config = _legacy_config(
         context,
@@ -232,6 +237,7 @@ def _legacy_reader_config(
         "SYSTEM_LONGITUDE": str(context.instrument.longitude_deg),
         "SYSTEM_ALTITUDE": str(context.instrument.altitude_m),
         "SYSTEM_WAVELENGTH": str(context.instrument.wavelength_m),
+        "RANGE_GATE_LENGTH": str(reader_settings.range_gate_length),
         "SCAN_TYPE": context.scan_type,
         "VERSION": context.processing_version,
         "PULS_DURATION": str(reader_settings.pulse_duration_s),
