@@ -140,7 +140,7 @@ def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
                 datetime.datetime.strptime(mheader["Start time"], "%Y%m%d %H:%M:%S.%f").date()
             )
         ).values
-        / 10**9
+        // 10**9
     )
     time_ds = [
         x + (datetime.timedelta(days=1)).total_seconds() if time_tmp[0] - x > 0 else x

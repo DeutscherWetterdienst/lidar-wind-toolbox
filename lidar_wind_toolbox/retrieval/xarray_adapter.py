@@ -17,8 +17,8 @@ def halo_scan(dataset: xr.Dataset, range_gate_length: int) -> LidarScan:
     radial = np.asarray(dataset["dv"].data)
 
     range_values = np.asarray(dataset["range"].data)
-    calculated_height = np.sin(np.deg2rad(elevation))
-    height = np.nanmedian(calculated_height) * range_values
+    median_elevation = np.nanmedian(np.sin(np.deg2rad(elevation)))
+    height = median_elevation * range_values
 
     return LidarScan(
         time=np.asarray(dataset["time"].data),
