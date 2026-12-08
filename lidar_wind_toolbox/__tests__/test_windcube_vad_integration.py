@@ -23,8 +23,8 @@ file_path = Path(__file__).parent.parent / "__testdata__" / "windcube" / "output
 
 def test_level_1_to_level_2() -> None:
 
-    start_time = datetime(2026, 10, 25, 0, 0, 0, tzinfo=tzutc())
-    end_time = datetime(2026, 10, 25, 1, 0, 0, tzinfo=tzutc())
+    start_time = datetime(2026, 10, 25, 1, 0, 0, tzinfo=tzutc())
+    end_time = datetime(2026, 10, 25, 2, 0, 0, tzinfo=tzutc())
 
     files = read_test_level_1_files()
     context = ProcessingContext(
