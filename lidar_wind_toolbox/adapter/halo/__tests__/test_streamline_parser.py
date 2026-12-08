@@ -1,20 +1,21 @@
+import numpy as np
 import pandas as pd
 
 from lidar_wind_toolbox.adapter.halo.streamline_parser import get_time_for_dataset
 
 
 def test_timestamp_parsing() -> None:
+    time_series = pd.Series([0.008706, 0.010056, 0.011361])
 
-    iso_dates = [
-        "2026-12-01T10:30:00Z",
-        "2026-12-02T11:45:00Z",
-        "2026-12-03T14:15:00Z",
-    ]
+    dates = np.array(
+        ["2021-03-01T00:00:02Z", "2021-03-01T00:00:02Z", "2021-03-01T00:00:02Z"], dtype="datetime64"
+    )
 
-    dt_index = pd.to_datetime(iso_dates, utc=True)
-
-    time_series = pd.Series([10, 20, 30], index=dt_index)
+    expected_timestamps = dates.astype("datetime64[s]")
 
     start_time_iso = "20210301 00:00:00.00"
     parsed_time_series = get_time_for_dataset(time_series, start_time_iso)
-    parsed_time_series
+
+    assert parsed_time_series[0] == expected_timestamps[0]
+    assert parsed_time_series[1] == expected_timestamps[1]
+    assert parsed_time_series[2] == expected_timestamps[2]
