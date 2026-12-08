@@ -17,4 +17,4 @@ def get_time_for_dataset(time_series: pd.Series, start_time_iso: str) -> np.ndar
 
     # Convert decimal hours to Unix timestamps
     time_ds = t0 + hours * 3600 + day_offset * 86400
-    return time_ds.astype("datetime64[s]")
+    return time_ds
