@@ -1,4 +1,3 @@
-import datetime
 import re
 
 import numpy as np
@@ -9,6 +8,7 @@ from lidar_wind_toolbox.adapter.common import (
     NormalizedRadialData,
     build_normalized_radial_dataset,
 )
+from lidar_wind_toolbox.adapter.halo.streamline_parser import get_time_for_dataset
 from lidar_wind_toolbox.adapter.range_calc import range_calc
 from lidar_wind_toolbox.domain.constants import SPEED_OF_LIGHT
 from lidar_wind_toolbox.retrieval.uncertainty import calc_sigma_single
@@ -18,7 +18,7 @@ def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
     infile = file_content.decode("utf-8")
 
     header_info = True
-    mheader = {}
+    mheader: dict[str, str] = {}
     for line in infile.splitlines():
         if line.startswith("****"):
             header_info = False
@@ -133,19 +133,10 @@ def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
                     mdata[counter_jj - 1, ii_index] = np.array(tuple(tmp), dtype=dt)
 
     # set time information
-    time_tmp = (
-        pd.to_numeric(
-            pd.to_timedelta(pd.DataFrame(mbeam)["time"], unit="h")
-            + pd.to_datetime(
-                datetime.datetime.strptime(mheader["Start time"], "%Y%m%d %H:%M:%S.%f").date()
-            )
-        ).values
-        // 10**9
-    )
-    time_ds = [
-        x + (datetime.timedelta(days=1)).total_seconds() if time_tmp[0] - x > 0 else x
-        for x in time_tmp
-    ]
+    time_series = pd.DataFrame(mbeam)["time"]
+    start_time = mheader["Start time"]
+
+    time_ds = get_time_for_dataset(time_series, start_time)
 
     # calculate range in meters from range gate number, gate length
     range_values = range_calc(mdata["range gate"][0, :], confDict)
