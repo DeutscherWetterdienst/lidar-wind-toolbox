@@ -7,11 +7,9 @@ from lidar_wind_toolbox.adapter.halo.streamline_parser import get_time_for_datas
 def test_timestamp_parsing() -> None:
     time_series = pd.Series([0.008706, 0.010056, 0.011361])
 
-    dates = np.array(
-        ["2021-03-01T00:00:31Z", "2021-03-01T00:00:36Z", "2021-03-01T00:00:40Z"], dtype="datetime64"
+    expected_timestamps = np.array(
+        [1614556831.3416, 1614556836.2016, 1614556840.8996], dtype="float64"
     )
-
-    expected_timestamps = dates.astype("datetime64[s]")
 
     start_time_iso = "20210301 00:00:00.00"
     parsed_time_series = get_time_for_dataset(time_series, start_time_iso)
