@@ -8,7 +8,7 @@ def test_timestamp_parsing() -> None:
     time_series = pd.Series([0.008706, 0.010056, 0.011361])
 
     dates = np.array(
-        ["2021-03-01T00:00:02Z", "2021-03-01T00:00:02Z", "2021-03-01T00:00:02Z"], dtype="datetime64"
+        ["2021-03-01T00:00:31Z", "2021-03-01T00:00:36Z", "2021-03-01T00:00:40Z"], dtype="datetime64"
     )
 
     expected_timestamps = dates.astype("datetime64[s]")
