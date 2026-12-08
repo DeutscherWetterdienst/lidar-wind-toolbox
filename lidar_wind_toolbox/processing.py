@@ -116,6 +116,9 @@ def process_windcube_vad_files(
 ) -> tuple[xr.Dataset, xr.Dataset]:
     """Read WindCube scan files and retrieve the corresponding Level-2 VAD product."""
 
+    context.window.start = data_from
+    context.window.end = data_to
+
     level1 = read_windcube_scan_files_bytes(
         files,
         context=context,
@@ -168,7 +171,8 @@ def retrieve_windcube_vad(
         range_gate_length=reader_settings.range_gate_length,
     )
 
-    processing_day = context.window.start.astimezone(UTC).replace(tzinfo=None)
+    processing_start = context.window.start.astimezone(UTC).replace(tzinfo=None)
+    processing_end = context.window.end.astimezone(UTC).replace(tzinfo=None)
 
     # Legacy code mutates its input dataset. Preserve the caller's dataset.
     retrieval_input = dataset.copy(deep=True)
@@ -191,7 +195,8 @@ def retrieve_windcube_vad(
 
     result = process_dataset(
         retrieval_input,
-        processing_day,
+        processing_start,
+        processing_end,
         legacy_config,
     )
 

@@ -20,19 +20,29 @@ from lidar_wind_toolbox.retrieval.xarray_adapter import (
 
 
 def lvl2vad_standard(
-    ds: xr.Dataset, date_chosen: datetime.datetime, confDict: dict[str, str]
+    ds: xr.Dataset,
+    start_datetime: datetime.datetime,
+    end_datetime: datetime.datetime,
+    confDict: dict[str, str],
 ) -> xr.Dataset:
     range_gate_length = int(confDict["RANGE_GATE_LENGTH"])
     scan = halo_scan(ds, range_gate_length)
     parameters = RetrievalParameters.from_legacy_config(confDict, scan.radial_velocity.shape[1])
-    result = retrieve_array(scan, parameters, date_chosen, RetrievalMethod.STANDARD_VAD)
+    result = retrieve_array(
+        scan, parameters, start_datetime, end_datetime, RetrievalMethod.STANDARD_VAD
+    )
     return result_to_xarray(result, confDict)
 
 
 def lvl2wcdbs(
-    ds: xr.Dataset, date_chosen: datetime.datetime, confDict: dict[str, str]
+    ds: xr.Dataset,
+    start_datetime: datetime.datetime,
+    end_datetime: datetime.datetime,
+    confDict: dict[str, str],
 ) -> xr.Dataset:
     scan = windcube_scan(ds)
     parameters = RetrievalParameters.from_legacy_config(confDict, scan.radial_velocity.shape[1])
-    result = retrieve_array(scan, parameters, date_chosen, RetrievalMethod.WINDCUBE_DBS)
+    result = retrieve_array(
+        scan, parameters, start_datetime, end_datetime, RetrievalMethod.WINDCUBE_DBS
+    )
     return result_to_xarray(result, confDict)

@@ -32,12 +32,17 @@ from lidar_wind_toolbox.signal_calc import estimate_condition_number
 def retrieve_array(
     scan: LidarScan,
     parameters: RetrievalParameters,
-    date: datetime,
+    start_datetime: datetime,
+    end_datetime: datetime,
     method: RetrievalMethod,
 ) -> WindRetrievalResult:
     # Todo: Should be only between to and from date
     time_grid = build_time_grid(
-        scan.time, date, parameters.averaging_minutes, parameters.utc_offset_hours
+        scan.time,
+        start_datetime,
+        end_datetime,
+        parameters.averaging_minutes,
+        parameters.utc_offset_hours,
     )
     result = prepare_result_from_scan(time_grid, scan)
 

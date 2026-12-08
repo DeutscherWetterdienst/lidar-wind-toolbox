@@ -6,7 +6,7 @@ InstrumentSystem = Literal["windcube", "halo"]
 ScanType = Literal["dbs", "vad", "fixed_vad", "stare", "rhi", "ppi", "vad_TP"]
 
 
-@dataclass(frozen=True)
+@dataclass
 class ProcessingWindow:
     """Timezone-aware UTC interval represented by a processed product."""
 
