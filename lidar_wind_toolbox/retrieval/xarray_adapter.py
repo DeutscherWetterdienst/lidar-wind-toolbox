@@ -21,7 +21,7 @@ def halo_scan(dataset: xr.Dataset, range_gate_length: int) -> LidarScan:
     height = median_elevation * range_values
 
     return LidarScan(
-        time=np.asarray(dataset["time"].data),
+        time=np.asarray(dataset["time"].data).astype("datetime64[s]"),
         azimuth_angle=np.asarray(dataset["azi"].data),
         elevation_angle=elevation,
         radial_velocity=radial,
