@@ -10,11 +10,16 @@ from lidar_wind_toolbox.retrieval.xarray_adapter import result_to_xarray, windcu
 
 
 def lvl2wcdbs(
-    ds_comb: xr.Dataset, date_chosen: datetime.datetime, confDict: dict[str, str]
+    ds_comb: xr.Dataset,
+    start_datetime: datetime.datetime,
+    end_datetime: datetime.datetime,
+    confDict: dict[str, str],
 ) -> xr.Dataset:
     """Run WindCube retrieval using the NumPy retrieval core."""
 
     scan = windcube_scan(ds_comb)
     parameters = RetrievalParameters.from_legacy_config(confDict, scan.radial_velocity.shape[1])
-    result = retrieve_array(scan, parameters, date_chosen, RetrievalMethod.WINDCUBE_DBS)
+    result = retrieve_array(
+        scan, parameters, start_datetime, end_datetime, RetrievalMethod.WINDCUBE_DBS
+    )
     return result_to_xarray(result, confDict)

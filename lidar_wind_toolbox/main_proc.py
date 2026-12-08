@@ -12,42 +12,51 @@ from lidar_wind_toolbox.stare_proc import build_wind_l2_filename, process_stare_
 
 
 def process_dataset(
-    ds_tmp: xr.Dataset, date_chosen: datetime.datetime, confDict: dict[str, str]
+    ds_tmp: xr.Dataset,
+    start_datetime: datetime.datetime,
+    end_datetime: datetime.datetime,
+    confDict: dict[str, str],
 ) -> xr.Dataset:
-    ds_lvl2 = calculate_wind(confDict, date_chosen, ds_tmp)
+    ds_lvl2 = calculate_wind(confDict, start_datetime, end_datetime, ds_tmp)
     add_attributes_from_confict_dict(confDict, ds_lvl2)
     return ds_lvl2
 
 
-def calculate_wind(confDict, date_chosen, ds_tmp):
+def calculate_wind(
+    confDict, start_datetime: datetime.datetime, end_datetime: datetime.datetime, ds_tmp
+):
     system = confDict["SYSTEM"].lower()
 
     if system == "windcube":
-        return process_windcube(confDict, date_chosen, ds_tmp)
+        return process_windcube(confDict, start_datetime, end_datetime, ds_tmp)
     if system == "halo":
-        return process_halo(confDict, date_chosen, ds_tmp)
+        return process_halo(confDict, start_datetime, end_datetime, ds_tmp)
 
 
-def process_halo(confDict, date_chosen, ds_tmp) -> xr.Dataset:
+def process_halo(
+    confDict, start_datetime: datetime.datetime, end_datetime: datetime.datetime, ds_tmp
+) -> xr.Dataset:
     experimental_wind = confDict.get("EXPERIMENTAL_WIND_RETRIEVAL", "0") == "1"
     retrieve_standard = experimental.lvl2vad_standard if experimental_wind else lvl2vad_standard
     scan_type = confDict["SCAN_TYPE"].lower()
 
     if (len(ds_tmp.range.dims) > 1) & (scan_type == "dbs"):
         print("processing 'Streamline-dbs' setting!")
-        return retrieve_standard(ds_tmp, date_chosen, confDict)
+        return retrieve_standard(ds_tmp, start_datetime, end_datetime, confDict)
     if ("vad" in scan_type) | ("user" in scan_type):
         print("processing 'Streamline-VAD' setting!")
-        return retrieve_standard(ds_tmp, date_chosen, confDict)
+        return retrieve_standard(ds_tmp, start_datetime, end_datetime, confDict)
     if "stare" in scan_type:
         print("processing 'Streamline-Stare' setting!")
-        with xr.open_dataset(build_wind_l2_filename(confDict, date_chosen)) as ds_wind:
-            ds_lvl2 = process_stare_l2_from_ds(ds_tmp, ds_wind, date_chosen, confDict)
+        with xr.open_dataset(build_wind_l2_filename(confDict, start_datetime)) as ds_wind:
+            ds_lvl2 = process_stare_l2_from_ds(ds_tmp, ds_wind, start_datetime, confDict)
         return ds_lvl2
     raise ValueError(f"Unsupported scan_type {scan_type}")
 
 
-def process_windcube(confDict, date_chosen, ds_tmp) -> xr.Dataset:
+def process_windcube(
+    confDict, start_datetime: datetime.datetime, end_datetime: datetime.datetime, ds_tmp
+) -> xr.Dataset:
     experimental_wind = confDict.get("EXPERIMENTAL_WIND_RETRIEVAL", "0") == "1"
     retrieve_standard = experimental.lvl2vad_standard if experimental_wind else lvl2vad_standard
     retrieve_windcube = experimental.lvl2wcdbs if experimental_wind else lvl2wcdbs
@@ -55,7 +64,7 @@ def process_windcube(confDict, date_chosen, ds_tmp) -> xr.Dataset:
     if "fixed" not in scan_type:
         if ("dbs" in scan_type) or ("vad" in scan_type) or ("ppi" in scan_type):
             print("processing 'Windcube-dbs/-vad' setting!")
-            ds_lvl2 = retrieve_windcube(ds_tmp, date_chosen, confDict)
+            ds_lvl2 = retrieve_windcube(ds_tmp, start_datetime, end_datetime, confDict)
         if "rhi" in scan_type:
             print("settings for RHI not yet implemented!")
             # create place holder dataset
@@ -63,7 +72,7 @@ def process_windcube(confDict, date_chosen, ds_tmp) -> xr.Dataset:
     if "fixed" in scan_type:
         if "vad" in scan_type:
             print("processing 'Windcube-vad-fixed' setting!...for old system version!!")
-            ds_lvl2 = retrieve_standard(ds_tmp, date_chosen, confDict)
+            ds_lvl2 = retrieve_standard(ds_tmp, start_datetime, end_datetime, confDict)
         if "stare" in scan_type:
             print("processing 'WindCube-stare' setting!")
             print("coming soon!")
