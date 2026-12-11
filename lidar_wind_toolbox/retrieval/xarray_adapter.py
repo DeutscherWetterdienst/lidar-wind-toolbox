@@ -41,15 +41,15 @@ def halo_scan(dataset: xr.Dataset, range_gate_length: int) -> LidarScan:
 def windcube_scan(dataset: xr.Dataset) -> LidarScan:
     radial = np.asarray(dataset["radial_wind_speed"].data)
     range_values = np.asarray(dataset["range"].data)
+    radial_range = range_values[0] if range_values.ndim == 2 else range_values
     gate_length = float(np.asarray(dataset["range_gate_length"].data))
     if "measurement_height" in dataset:
         measurement_height = np.asarray(dataset["measurement_height"].data)
-        height = np.broadcast_to(measurement_height[0], range_values[0].shape).copy()
+        height = measurement_height[0] if measurement_height.ndim == 2 else measurement_height
     else:
         calculated_height = np.sin(np.deg2rad(np.asarray(dataset["elevation"].data)))
-        height = np.nanmedian(calculated_height) * range_values
+        height = np.nanmedian(calculated_height) * radial_range
     range_bounds = np.column_stack((height - gate_length / 2, height + gate_length / 2))
-    radial_range = np.broadcast_to(range_values[0], range_values[0].shape).copy()
     return LidarScan(
         time=np.asarray(dataset["time"].data).astype("datetime64[s]"),
         azimuth_angle=np.asarray(dataset["azimuth"].data),

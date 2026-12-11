@@ -104,6 +104,21 @@ def native_windcube_level1_dataset() -> xr.Dataset:
     )
 
 
+@pytest.mark.parametrize("time_dependent", [False, True])
+def test_windcube_scan_accepts_range_per_gate_or_per_time(time_dependent: bool) -> None:
+    from lidar_wind_toolbox.retrieval.xarray_adapter import windcube_scan
+
+    dataset = native_windcube_level1_dataset()
+    if time_dependent:
+        dataset["range"] = dataset["range"].broadcast_like(dataset["radial_wind_speed"])
+
+    scan = windcube_scan(dataset)
+    np.testing.assert_array_equal(scan.radial_range, [50.0, 100.0])
+    np.testing.assert_allclose(
+        scan.height_above_instrument, np.sin(np.deg2rad(75)) * np.array([50, 100]), rtol=1e-6
+    )
+
+
 def test_retrieve_windcube_vad_returns_level2_dataset() -> None:
     source = native_windcube_level1_dataset()
     original = source.copy(deep=True)
