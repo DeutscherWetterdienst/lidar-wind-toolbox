@@ -276,7 +276,9 @@ def test_typed_retrieval_passes_experimental_settings(monkeypatch: pytest.Monkey
     )
     captured: dict[str, str] = {}
 
-    def fake_process(ds: xr.Dataset, day: datetime, cfg: dict[str, str]) -> xr.Dataset:
+    def fake_process(
+        ds: xr.Dataset, start: datetime, end: datetime, cfg: dict[str, str]
+    ) -> xr.Dataset:
         captured.update(cfg)
         return xr.Dataset()
 

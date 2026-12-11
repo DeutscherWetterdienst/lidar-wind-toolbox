@@ -38,6 +38,7 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, exclude) -> None
     cfg = {
         "NUMBER_OF_DIRECTIONS": "5",
         "NUMBER_OF_GATES": "2",
+        "RANGE_GATE_LENGTH": "50",
         "SCAN_TYPE": "DBS",
         "AVG_MIN": "30",
         "AZIMUTH_OFFSET": "20",
@@ -65,7 +66,7 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, exclude) -> None
         retrieve = lvl2wcdbs
     else:
         retrieve = lvl2vad_standard
-    result = retrieve(ds, datetime(2024, 7, 20), cfg)
+    result = retrieve(ds, datetime(2024, 7, 20), datetime(2024, 7, 21), cfg)
     first = result.isel(time=0, height=0)
     np.testing.assert_allclose([first.u, first.v, first.w], [3, 2, 0], atol=1e-4)
     assert first.qwind == 1
@@ -78,7 +79,7 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, exclude) -> None
     assert (result.binary_dir.isel(time=slice(1, None)) == -999).all()
     assert (result.height_bnds[:, 1] > result.height_bnds[:, 0]).all()
     cfg["BLINDZONE_GATES"] = "1"
-    trimmed = retrieve(ds, datetime(2024, 7, 20), cfg)
+    trimmed = retrieve(ds, datetime(2024, 7, 20), datetime(2024, 7, 21), cfg)
     np.testing.assert_equal(trimmed.height, result.height[1:])
 
 
@@ -118,7 +119,7 @@ def test_general_halo_stare_processing_loads_wind_support(tmp_path, monkeypatch)
             ]
         },
     }
-    process_dataset(stare, datetime(2024, 7, 20), cfg)
+    process_dataset(stare, datetime(2024, 7, 20), datetime(2024, 7, 21), cfg)
     assert captured == [4.0]
 
 
@@ -153,4 +154,9 @@ def test_processing_selects_experimental_wind_only_when_enabled(
         cfg["EXPERIMENTAL_WIND_RETRIEVAL"] = "1"
     expected = f"{'experimental' if experimental else 'original'}:{entry_point}"
     with pytest.raises(RuntimeError, match=expected):
-        process_dataset(xr.Dataset(coords={"range": [100.0]}), datetime(2024, 7, 20), cfg)
+        process_dataset(
+            xr.Dataset(coords={"range": [100.0]}),
+            datetime(2024, 7, 20),
+            datetime(2024, 7, 21),
+            cfg,
+        )
