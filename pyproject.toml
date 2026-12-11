@@ -18,7 +18,6 @@ dev = [
     "bandit>=1.7",
     "deptry>=0.16",
     "mypy>=1.8",
-    "ncompare>=1.14.1",
     "pandas-stubs>=2.2",
     "pre-commit>=3.6",
     "pytest>=8.0",

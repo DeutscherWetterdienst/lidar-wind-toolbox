@@ -2,9 +2,10 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
+import pytest
 import xarray as xr
 from dateutil.tz import tzutc
-from ncompare import compare
 
 from lidar_wind_toolbox import (
     InstrumentMetadata,
@@ -17,12 +18,9 @@ from lidar_wind_toolbox import (
 from lidar_wind_toolbox.main_proc import write_netcdf
 from lidar_wind_toolbox.processing import process_windcube_vad_files
 
-filename = "windCube_by_test.nc"
-file_path = Path(__file__).parent.parent / "data" / "windcube" / "output" / filename
 
-
-def test_level_1_to_level_2() -> None:
-
+@pytest.fixture(scope="module")
+def produced_level_2(tmp_path_factory: pytest.TempPathFactory) -> Path:
     start_time = datetime(2026, 10, 25, 1, 0, 0, tzinfo=tzutc())
     end_time = datetime(2026, 10, 25, 2, 0, 0, tzinfo=tzutc())
 
@@ -88,9 +86,7 @@ def test_level_1_to_level_2() -> None:
     data_from = start_time
     data_to = end_time
 
-    expected_level_2_path = expected_level_2_file_path()
-
-    level_1, level_2 = process_windcube_vad_files(
+    _, level_2 = process_windcube_vad_files(
         files,
         context=context,
         reader_settings=reader_settings,
@@ -98,30 +94,39 @@ def test_level_1_to_level_2() -> None:
         data_to=data_to,
     )
 
+    file_path = tmp_path_factory.mktemp("integration") / "level2.nc"
     write_netcdf(level_2, file_path, {})
-
-    total_number_of_differences = compare(
-        file_path,
-        expected_level_2_path,
-        only_diffs=True,
-        show_chunks=True,
-        show_attributes=True,
-    )
+    return file_path
 
 
-def test_assert_dataset_content() -> None:
-    expected_level_2_path = expected_level_2_file_path()
+def test_level_1_to_level_2(produced_level_2: Path) -> None:
+    with (
+        xr.open_dataset(produced_level_2) as actual,
+        xr.open_dataset(expected_level_2_file_path()) as reference,
+    ):
+        np.testing.assert_allclose(actual.height.values, reference.height.values, rtol=1e-6)
+        for name in ("u", "v", "w", "wspeed", "qwind"):
+            assert actual[name].dims == reference[name].dims == ("time", "height")
+        assert actual.sizes["time"] > 0
 
-    with open(expected_level_2_path, "rb") as f:
-        expected_level_2_dataset = xr.open_dataset(f.read())
-    with open(file_path, "rb") as f:
-        created_level_2_dataset = xr.open_dataset(f.read())
-    au = created_level_2_dataset["u"]
-    bu = expected_level_2_dataset["u"]
 
-    au.values - bu.values
-
-    created_level_2_dataset, expected_level_2_dataset
+def test_assert_dataset_content(produced_level_2: Path) -> None:
+    with (
+        xr.open_dataset(produced_level_2) as actual,
+        xr.open_dataset(expected_level_2_file_path()) as reference,
+    ):
+        # Legacy output timestamps mark the last observation; current output uses bin edges.
+        reference = reference.sel(
+            time=actual.time, method="nearest", tolerance=np.timedelta64(5, "m")
+        )
+        assert np.unique(reference.time.values).size == actual.sizes["time"]
+        for name in ("u", "v", "w", "wspeed"):
+            expected = reference[name].values
+            observed = actual[name].values
+            valid = np.isfinite(expected)
+            assert valid.any(), f"no valid reference values for {name}"
+            assert np.isfinite(observed[valid]).all()
+            np.testing.assert_allclose(observed[valid], expected[valid], rtol=1e-6, atol=1e-5)
 
 
 def read_test_level_1_files() -> list[bytes]:
