@@ -9,7 +9,7 @@ from lidar_wind_toolbox.domain.calculation.time_grid import build_time_grid
 def test_creation_of_time_grid_for_a_day() -> None:
     timestamps = np.array([1614556831.3416, 1614556836.2016, 1614556840.8996], dtype="float64")
     start_datetime = datetime(2026, 12, 8, 10, 0, 0)
-    end_datetime = datetime(2026, 12, 9, 10, 10, 0)
+    end_datetime = datetime(2026, 12, 9, 10, 0, 0)
     averaging_minutes = 10
 
     grid = build_time_grid(timestamps, start_datetime, end_datetime, averaging_minutes)
