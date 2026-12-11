@@ -127,7 +127,7 @@ def test_wind_retrieval_result_owns_and_records_output_arrays() -> None:
             minimum_radial_velocities=3,
             condition_number_threshold=10.0,
             r2_threshold=0.95,
-        )
+        ),
     )
 
     np.testing.assert_allclose(result.wind[0, 0], [3.0, 2.0, 0.0])
