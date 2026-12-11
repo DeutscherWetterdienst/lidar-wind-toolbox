@@ -134,7 +134,9 @@ def retrieve_windcube_vad(
     dataset: xr.Dataset,
     context: ProcessingContext,
     skip_window_validation: bool = False,
-    reader_settings=WindCubeLevel1ReaderSettings,
+    reader_settings: WindCubeLevel1ReaderSettings | type[WindCubeLevel1ReaderSettings] = (
+        WindCubeLevel1ReaderSettings
+    ),
 ) -> xr.Dataset:
     """Retrieve a daily Level-2 WindCube VAD product.
 
@@ -280,7 +282,7 @@ def _legacy_config(
     context: ProcessingContext,
     *,
     number_of_gates: int,
-    range_gate_length: int,
+    range_gate_length: int | None,
 ) -> dict[str, str]:
     """Translate typed settings for the legacy retrieval implementation.
 
