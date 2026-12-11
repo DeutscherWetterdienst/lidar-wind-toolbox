@@ -4,11 +4,13 @@ import numpy as np
 import pytest
 
 from lidar_wind_toolbox.domain.calculation.time_grid import build_time_grid
+from lidar_wind_toolbox.domain.calculation.types import BeamConsensusResult
 from lidar_wind_toolbox.domain.models import (
     LidarScan,
     RetrievalParameters,
     WindRetrievalResult,
 )
+from lidar_wind_toolbox.domain.models.wind_retrieval_result import calculate_quality
 
 
 def test_lidar_scan_validates_array_contract() -> None:
@@ -24,7 +26,7 @@ def test_lidar_scan_validates_array_contract() -> None:
     )
     assert scan.radial_velocity.shape == (1, 2)
 
-    with pytest.raises(ValueError, match="snr"):
+    with pytest.raises(ValueError, match="signal_to_noise_ratio"):
         LidarScan(
             time=scan.time,
             azimuth_angle=scan.azimuth_angle,
@@ -85,26 +87,22 @@ def test_wind_retrieval_result_owns_and_records_output_arrays() -> None:
     assert not result.quality.any()
     assert (result.binary_direction == -999).all()
 
-    valid = result.record_consensus(
-        0,
-        np.array([[1.0, 2.0], [1.1, np.nan], [0.9, 2.1], [1.0, np.nan]]),
-        np.array([[1.0, 2.0], [1.0, np.nan], [1.0, 2.0], [1.0, np.nan]]),
-        np.array([[1e-6, 2e-6], [1e-6, np.nan], [1e-6, 2e-6], [1e-6, np.nan]]),
-        np.array([[0.4, 0.5], [0.4, np.nan], [0.4, 0.5], [0.4, np.nan]]),
+    consensus = BeamConsensusResult(
+        beams=np.array([[1.0, 2.0], [1.1, np.nan], [0.9, 2.1], [1.0, np.nan]]),
+        uncertainties=np.zeros((4, 2)),
+        snr_out=np.array([[1.0, 2.0], [1.0, np.nan], [1.0, 2.0], [1.0, np.nan]]),
+        beta_out=np.array([[1e-6, 2e-6], [1e-6, np.nan], [1e-6, 2e-6], [1e-6, np.nan]]),
+        width_out=np.array([[0.4, 0.5], [0.4, np.nan], [0.4, 0.5], [0.4, np.nan]]),
+        beam_azimuth=np.zeros(4),
+        beam_elevation=np.zeros(4),
     )
-    np.testing.assert_array_equal(
-        valid,
-        [[True, True], [True, False], [True, True], [True, False]],
-    )
+    result.record_consensus(0, consensus)
+    np.testing.assert_array_equal(result.radial_velocity_count[0], [4, 2])
 
     with pytest.raises(ValueError, match="shape"):
-        result.record_consensus(
-            0,
-            np.ones((4, 2)),
-            np.ones((4, 1)),
-            np.ones((4, 2)),
-            np.ones((4, 2)),
-        )
+        from dataclasses import replace
+
+        result.record_consensus(0, replace(consensus, snr_out=np.ones((4, 1))))
     result.record_gate_solution(
         0,
         0,
@@ -118,7 +116,8 @@ def test_wind_retrieval_result_owns_and_records_output_arrays() -> None:
         condition_number=2.0,
     )
 
-    result.finalize_quality(
+    result.quality[...] = calculate_quality(
+        result,
         RetrievalParameters(
             number_of_directions=4,
             averaging_minutes=30,
