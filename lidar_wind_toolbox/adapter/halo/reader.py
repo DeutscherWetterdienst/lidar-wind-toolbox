@@ -1,4 +1,5 @@
 import re
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -9,12 +10,46 @@ from lidar_wind_toolbox.adapter.common import (
     build_normalized_radial_dataset,
 )
 from lidar_wind_toolbox.adapter.halo.streamline_parser import get_time_for_dataset
-from lidar_wind_toolbox.adapter.range_calc import range_calc
 from lidar_wind_toolbox.domain.constants import SPEED_OF_LIGHT
 from lidar_wind_toolbox.retrieval.uncertainty import calc_sigma_single
 
 
+@dataclass(frozen=True)
+class HaloReaderSettings:
+    range_gate_length: float
+    pulse_duration_s: float
+    pulses_per_direction: int
+    pulse_repetition_frequency_hz: float
+    fft_points: int
+    latitude_deg: float
+    longitude_deg: float
+    altitude_m: float
+    wavelength_m: float
+    overlapping_gates: bool = False
+    points_per_gate: int | None = None
+
+
 def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
+    """Legacy configuration adapter for the Halo reader."""
+    settings = HaloReaderSettings(
+        range_gate_length=float(confDict["RANGE_GATE_LENGTH"]),
+        pulse_duration_s=float(confDict["PULS_DURATION"]),
+        pulses_per_direction=int(confDict["PULSES_PER_DIRECTION"]),
+        pulse_repetition_frequency_hz=float(confDict["PULS_REPETITION_FREQ"]),
+        fft_points=int(confDict["FFT_POINTS"]),
+        latitude_deg=float(confDict["SYSTEM_LATITUDE"]),
+        longitude_deg=float(confDict["SYSTEM_LONGITUDE"]),
+        altitude_m=float(confDict["SYSTEM_ALTITUDE"]),
+        wavelength_m=float(confDict["SYSTEM_WAVELENGTH"]),
+        overlapping_gates=bool(int(confDict.get("OVERLAPPING_GATES", "0"))),
+        points_per_gate=(
+            int(confDict["NUMBER_OF_GATE_POINTS"]) if "NUMBER_OF_GATE_POINTS" in confDict else None
+        ),
+    )
+    return read_halo_typed(file_content, settings)
+
+
+def read_halo_typed(file_content: bytes, settings: HaloReaderSettings) -> xr.Dataset:
     infile = file_content.decode("utf-8")
 
     header_info = True
@@ -139,15 +174,23 @@ def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
     time_ds = get_time_for_dataset(time_series, start_time)
 
     # calculate range in meters from range gate number, gate length
-    range_values = range_calc(mdata["range gate"][0, :], confDict)
-    range_gate_half_width = (np.float32(confDict["PULS_DURATION"]) * SPEED_OF_LIGHT / 4).astype(
+    gates = mdata["range gate"][0, :]
+    if settings.overlapping_gates:
+        if settings.points_per_gate is None:
+            raise ValueError("points_per_gate is required for overlapping gates")
+        range_values = (
+            (gates / settings.points_per_gate + 0.5) * settings.range_gate_length
+        ).astype("f4")
+    else:
+        range_values = ((gates + 0.5) * settings.range_gate_length).astype("f4")
+    range_gate_half_width = (np.float32(settings.pulse_duration_s) * SPEED_OF_LIGHT / 4).astype(
         "f4"
     )
     range_bounds = np.array(
         [range_values - range_gate_half_width, range_values + range_gate_half_width]
     ).T
     gate_time_interval = (
-        2 * np.array(confDict["RANGE_GATE_LENGTH"], dtype="f4") / SPEED_OF_LIGHT
+        2 * np.array(settings.range_gate_length, dtype="f4") / SPEED_OF_LIGHT
     ).astype("f4")
 
     SNR_tmp = np.copy(mdata["snrp1"]) - 1
@@ -158,29 +201,26 @@ def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
     sigma_tmp = calc_sigma_single(
         SNR_dB,
         int(mheader["Gate length (pts)"]),
-        int(confDict["PULSES_PER_DIRECTION"]),
-        float(mheader["Gate length (pts)"])
-        / gate_time_interval
-        / 2
-        * float(confDict["SYSTEM_WAVELENGTH"]),
+        int(settings.pulses_per_direction),
+        float(mheader["Gate length (pts)"]) / gate_time_interval / 2 * float(settings.wavelength_m),
         1.316,
     )
 
     gate_points = np.float32(mheader["Gate length (pts)"])
     number_of_gates = np.float32(mheader["Number of gates"])
     range_gate_length = np.float32(mheader["Range gate length (m)"])
-    pulse_repetition_frequency = np.float32(confDict["PULS_REPETITION_FREQ"])
-    pulses_per_direction = np.float32(confDict["PULSES_PER_DIRECTION"])
+    pulse_repetition_frequency = np.float32(settings.pulse_repetition_frequency_hz)
+    pulses_per_direction = np.float32(settings.pulses_per_direction)
     focus_range = np.float32(mheader["Focus range"])
     velocity_resolution = np.float32(mheader["Resolution (m/s)"])
     nyquist_frequency = (gate_points / gate_time_interval / 2).astype("f4")
     nyquist_velocity = (
-        gate_points / gate_time_interval / 2 * np.float32(confDict["SYSTEM_WAVELENGTH"]) / 2
+        gate_points / gate_time_interval / 2 * np.float32(settings.wavelength_m) / 2
     ).astype("f4")
     sampling_frequency = gate_points / gate_time_interval
-    frequency_resolution = (
-        gate_points / gate_time_interval / float(confDict["FFT_POINTS"])
-    ).astype("f4")
+    frequency_resolution = (gate_points / gate_time_interval / float(settings.fft_points)).astype(
+        "f4"
+    )
     zenith_values = 90 - mbeam["elevation"]
 
     return build_normalized_radial_dataset(
@@ -196,12 +236,12 @@ def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
             time_units="seconds since 1970-01-01 00:00:00",
             range=range_values.astype("f4"),
             range_bounds=range_bounds.astype("f4"),
-            lat=np.float32(confDict["SYSTEM_LATITUDE"]),
-            lon=np.float32(confDict["SYSTEM_LONGITUDE"]),
-            altitude=np.float32(confDict["SYSTEM_ALTITUDE"]),
-            wavelength=np.float32(confDict["SYSTEM_WAVELENGTH"]),
-            pulse_duration=np.float32(confDict["PULS_DURATION"]),
-            number_of_fft_points=np.float32(confDict["FFT_POINTS"]),
+            lat=np.float32(settings.latitude_deg),
+            lon=np.float32(settings.longitude_deg),
+            altitude=np.float32(settings.altitude_m),
+            wavelength=np.float32(settings.wavelength_m),
+            pulse_duration=np.float32(settings.pulse_duration_s),
+            number_of_fft_points=np.float32(settings.fft_points),
             number_of_range_gates=number_of_gates,
             range_gate_length=range_gate_length,
             points_per_range_gate=gate_points,
