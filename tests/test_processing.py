@@ -145,6 +145,32 @@ def test_retrieve_windcube_vad_returns_level2_dataset() -> None:
     xr.testing.assert_identical(source, original)
 
 
+@pytest.mark.parametrize("experimental", [False, True])
+@pytest.mark.parametrize("blindzone_gates", [0, 1])
+def test_typed_windcube_retrieval_matches_legacy_path(
+    experimental: bool, blindzone_gates: int
+) -> None:
+    from dataclasses import replace
+
+    from lidar_wind_toolbox.main_proc import process_dataset
+    from lidar_wind_toolbox.processing import _legacy_config
+
+    context = make_context(blindzone_gates=blindzone_gates)
+    context = replace(
+        context, retrieval=replace(context.retrieval, use_experimental_retrieval=experimental)
+    )
+    source = native_windcube_level1_dataset()
+    config = _legacy_config(context, number_of_gates=2, range_gate_length=None)
+    reference = process_dataset(
+        source.copy(deep=True),
+        context.window.start.replace(tzinfo=None),
+        context.window.end.replace(tzinfo=None),
+        config,
+    ).drop_vars("config")
+    actual = retrieve_windcube_vad(source, context)
+    xr.testing.assert_equal(actual, reference)
+
+
 def test_read_windcube_scan_files_uses_explicit_reader_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
