@@ -82,6 +82,7 @@ def result_to_xarray(
     altitude: float | None = None,
     wavelength: float | None = None,
 ) -> xr.Dataset:
+    """Adapt a legacy config and include its provenance in the output."""
     if latitude is None and "SYSTEM_LATITUDE" in config:
         latitude = float(config["SYSTEM_LATITUDE"])
     if longitude is None and "SYSTEM_LONGITUDE" in config:
@@ -90,7 +91,35 @@ def result_to_xarray(
         altitude = float(config["SYSTEM_ALTITUDE"])
     if wavelength is None and "SYSTEM_WAVELENGTH" in config:
         wavelength = float(config["SYSTEM_WAVELENGTH"])
-    n = int(config.get("BLINDZONE_GATES", 0))
+    dataset = wind_result_to_xarray(
+        result,
+        blindzone_gates=int(config.get("BLINDZONE_GATES", 0)),
+        include_snr=config.get("EXPERIMENTAL_WIND_RETRIEVAL", "0") == "1",
+        latitude=latitude,
+        longitude=longitude,
+        altitude=altitude,
+        wavelength=wavelength,
+    )
+    dataset["config"] = xr.DataArray(
+        "".join(f"{key}={value}\n" for key, value in config.items()),
+        attrs={"standard_name": "configuration_file"},
+    )
+    dataset.attrs["File_Configuration"] = dataset["config"].item()
+    return dataset
+
+
+def wind_result_to_xarray(
+    result: WindRetrievalResult,
+    *,
+    blindzone_gates: int = 0,
+    include_snr: bool = False,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    altitude: float | None = None,
+    wavelength: float | None = None,
+) -> xr.Dataset:
+    """Convert a wind result using explicit output options and instrument metadata."""
+    n = blindzone_gates
     sl = slice(n, None)
     quality = result.quality[:, sl]
     component_quality = result.component_quality[:, sl]
@@ -129,7 +158,7 @@ def result_to_xarray(
         "time_bnds": (("time", "nv"), result.time_bounds.astype(np.float64)),
         "height_bnds": (("height", "nv"), result.height_bounds[n:].astype(np.float32)),
     }
-    if config.get("EXPERIMENTAL_WIND_RETRIEVAL", "0") == "1":
+    if include_snr:
         data["snr"] = (("time", "height"), numeric(result.snr[:, sl]))
         data["snr_min"] = (("time", "height"), numeric(result.snr_min[:, sl]))
         data["snr_max"] = (("time", "height"), numeric(result.snr_max[:, sl]))
@@ -139,10 +168,6 @@ def result_to_xarray(
         "nv": ("nv", np.arange(2, dtype=np.int8)),
     }
     dataset = xr.Dataset(data, coords=coords)
-    dataset["config"] = xr.DataArray(
-        "".join(f"{key}={value}\n" for key, value in config.items()),
-        attrs={"standard_name": "configuration_file"},
-    )
     dataset["time"].attrs.update(
         {"units": "seconds since 1970-01-01 00:00:00", "bounds": "time_bnds"}
     )
@@ -163,5 +188,4 @@ def result_to_xarray(
         result.horizontal_width[n:].astype(np.float32), dims=("height",)
     )
     dataset["vert_res"] = xr.DataArray(np.float32(np.nanmean(np.diff(result.height))))
-    dataset.attrs["File_Configuration"] = dataset["config"].item()
     return dataset

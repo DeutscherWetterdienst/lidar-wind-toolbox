@@ -137,3 +137,38 @@ def test_wind_retrieval_result_owns_and_records_output_arrays() -> None:
     np.testing.assert_allclose(result.snr_max[0], [1.0, 2.0])
     assert result.quality[0, 0]
     assert not result.quality[0, 1]
+
+
+@pytest.mark.parametrize("include_snr", [False, True])
+def test_typed_output_adapter_matches_legacy_adapter(include_snr: bool) -> None:
+    from lidar_wind_toolbox.retrieval.xarray_adapter import result_to_xarray, wind_result_to_xarray
+
+    result = WindRetrievalResult(
+        time=np.array([1]),
+        time_bounds=np.array([[0, 1]]),
+        height=np.array([100.0, 200.0]),
+        height_bounds=np.array([[75.0, 125.0], [175.0, 225.0]]),
+        horizontal_width=np.array([20.0, 40.0]),
+    )
+    config = {
+        "BLINDZONE_GATES": "1",
+        "EXPERIMENTAL_WIND_RETRIEVAL": str(int(include_snr)),
+        "SYSTEM_LATITUDE": "52.0",
+        "SYSTEM_LONGITUDE": "14.0",
+        "SYSTEM_ALTITUDE": "100.0",
+        "SYSTEM_WAVELENGTH": "1.552e-6",
+    }
+    expected = result_to_xarray(result, config).drop_vars("config")
+    expected.attrs.pop("File_Configuration")
+    actual = wind_result_to_xarray(
+        result,
+        blindzone_gates=1,
+        include_snr=include_snr,
+        latitude=52.0,
+        longitude=14.0,
+        altitude=100.0,
+        wavelength=1.552e-6,
+    )
+    import xarray as xr
+
+    xr.testing.assert_identical(actual, expected)
