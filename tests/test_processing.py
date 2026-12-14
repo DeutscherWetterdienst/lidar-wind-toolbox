@@ -284,7 +284,7 @@ def test_typed_windcube_reader_matches_legacy_data() -> None:
     from dataclasses import replace
 
     from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
-    from lidar_wind_toolbox.processing import _combine_windcube_level1, _legacy_reader_config
+    from lidar_wind_toolbox.processing import _combine_windcube_level1
 
     start = datetime(2026, 10, 25, 0, 0, tzinfo=UTC)
     end = datetime(2026, 10, 25, 1, 0, tzinfo=UTC)
@@ -294,7 +294,7 @@ def test_typed_windcube_reader_matches_legacy_data() -> None:
     contents = [path.read_bytes() for path in sorted(input_dir.glob("*.nc"))[:3]]
     reference = combine_lvl1_to_ds(
         contents,
-        _legacy_reader_config(context=context, reader_settings=reader_settings),
+        _legacy_reader_reference_config(context=context, reader_settings=reader_settings),
         start,
         end,
         start.replace(tzinfo=None),
@@ -309,7 +309,7 @@ def test_typed_halo_reader_matches_legacy_data() -> None:
     from dataclasses import replace
 
     from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
-    from lidar_wind_toolbox.processing import _combine_halo_level1, _legacy_reader_config
+    from lidar_wind_toolbox.processing import _combine_halo_level1
 
     start = datetime(2021, 3, 1, 0, 0, tzinfo=UTC)
     end = datetime(2021, 3, 1, 1, 0, tzinfo=UTC)
@@ -324,7 +324,7 @@ def test_typed_halo_reader_matches_legacy_data() -> None:
     contents = [sorted(input_dir.glob("*.hpl"))[0].read_bytes()]
     reference = combine_lvl1_to_ds(
         contents,
-        _legacy_reader_config(context=context, reader_settings=reader_settings),
+        _legacy_reader_reference_config(context=context, reader_settings=reader_settings),
         start,
         end,
         start.replace(tzinfo=None),
@@ -472,6 +472,50 @@ def _legacy_reference_config(
         "CNS_PERCENTAGE_VERTICAL": _fmt(context.retrieval.vertical_consensus_percentage),
         "SNR_THRESHOLD_VERTICAL": _fmt(context.retrieval.vertical_snr_threshold_db),
         "VERSION": context.processing_version,
+        "NC_TITLE": context.product.title,
+        "NC_INSTITUTION": context.product.institution,
+        "NC_SITE_LOCATION": context.product.site_location,
+        "NC_SOURCE": context.product.source,
+        "NC_INSTRUMENT_TYPE": context.instrument.instrument_type,
+        "NC_INSTRUMENT_MODE": context.scan_type,
+        "NC_INSTRUMENT_CONTACT": context.instrument.contact or "N/A",
+        "NC_INSTRUMENT_ID": context.instrument.instrument_id or "N/A",
+        "NC_INSTRUMENT_SERIAL_NUMBER": context.instrument.instrument_serial_number,
+        "NC_INSTRUMENT_FIRMWARE_VERSION": context.instrument.firmware_version or "N/A",
+        "NC_CONVENTIONS": context.product.conventions,
+        "NC_DATA_POLICY": context.product.data_policy,
+        "NC_COMMENTS": context.product.comments,
+        "NC_HISTORY": "Processed by lidar_wind_toolbox",
+        "NC_WIGOS_STATION_ID": context.product.wigos_station_id or "N/A",
+        "NC_WMO_ID": context.product.wmo_id or "N/A",
+        "NC_PI_ID": context.product.principal_investigator or "N/A",
+    }
+
+
+def _legacy_reader_reference_config(
+    *,
+    context: ProcessingContext,
+    reader_settings: WindCubeLevel1ReaderSettings,
+) -> dict[str, str]:
+    """Translate typed reader settings for the legacy Level-1 normalization path."""
+
+    return {
+        "SYSTEM": context.instrument.system,
+        "SYSTEM_ID": context.instrument.instrument_serial_number,
+        "SYSTEM_LATITUDE": str(context.instrument.latitude_deg),
+        "SYSTEM_LONGITUDE": str(context.instrument.longitude_deg),
+        "SYSTEM_ALTITUDE": str(context.instrument.altitude_m),
+        "SYSTEM_WAVELENGTH": str(context.instrument.wavelength_m),
+        "RANGE_GATE_LENGTH": str(reader_settings.range_gate_length),
+        "SCAN_TYPE": context.scan_type,
+        "VERSION": context.processing_version,
+        "PULS_DURATION": str(reader_settings.pulse_duration_s),
+        "NUMBER_OF_GATE_POINTS": str(reader_settings.points_per_gate),
+        "PULSES_PER_DIRECTION": str(reader_settings.pulses_per_direction),
+        "PULS_REPETITION_FREQ": str(reader_settings.pulse_repetition_frequency_hz),
+        "FFT_POINTS": str(reader_settings.fft_points),
+        "FOCUS": str(reader_settings.focus_m) if reader_settings.focus_m is not None else "0",
+        "AVG_MIN": str(context.retrieval.averaging_minutes),
         "NC_TITLE": context.product.title,
         "NC_INSTITUTION": context.product.institution,
         "NC_SITE_LOCATION": context.product.site_location,
