@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
+from lidar_wind_toolbox.adapter.halo.reader import HaloReaderSettings, read_halo_typed
 from lidar_wind_toolbox.adapter.windcube import read_wc_type
-from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
 from lidar_wind_toolbox.domain.models import RetrievalMethod, RetrievalParameters
 from lidar_wind_toolbox.exceptions import UnsupportedScanTypeError
 from lidar_wind_toolbox.hpl_files import hpl_files
@@ -81,11 +81,6 @@ def read_windcube_scan_files_bytes(
 ) -> xr.Dataset:
     """Read and normalize WindCube scan files into the internal retrieval dataset."""
 
-    # if context.instrument.system != "windcube":
-    #     raise UnsupportedScanTypeError(
-    #         f"read_windcube_scan_files requires a WindCube context, got {context.instrument.system!r}"
-    #     )
-
     if context.scan_type != "vad":
         raise UnsupportedScanTypeError(
             f"read_windcube_scan_files currently requires scan_type='vad', got {context.scan_type!r}"
@@ -97,17 +92,7 @@ def read_windcube_scan_files_bytes(
     if context.instrument.system == "windcube":
         return _combine_windcube_level1(files, context, reader_settings, data_from, data_to)
 
-    processing_day = context.window.start.astimezone(UTC).replace(tzinfo=None)
-    return combine_lvl1_to_ds(
-        files,
-        _legacy_reader_config(
-            context=context,
-            reader_settings=reader_settings,
-        ),
-        data_from,
-        data_to,
-        processing_day,
-    )
+    return _combine_halo_level1(files, context, reader_settings, data_from, data_to)
 
 
 def _combine_windcube_level1(
@@ -126,6 +111,50 @@ def _combine_windcube_level1(
     ds["nqv"] = ((ds.radial_wind_speed.max() - ds.radial_wind_speed.min()).data / 2).astype("f4")
     ds["nqf"] = (2 * ds.nqv.data / context.instrument.wavelength_m).astype("f4")
     ds["resv"] = (2 * ds.nqv.data / reader_settings.fft_points).astype("f4")
+    return _finalize_level1(ds, context, reader_settings, data_from, data_to)
+
+
+def _combine_halo_level1(
+    files: list[bytes],
+    context: ProcessingContext,
+    reader_settings: WindCubeLevel1ReaderSettings,
+    data_from: datetime,
+    data_to: datetime,
+) -> xr.Dataset:
+    if reader_settings.range_gate_length is None:
+        raise ValueError("Halo reader requires a range gate length")
+    settings = HaloReaderSettings(
+        range_gate_length=reader_settings.range_gate_length,
+        pulse_duration_s=reader_settings.pulse_duration_s,
+        pulses_per_direction=reader_settings.pulses_per_direction,
+        pulse_repetition_frequency_hz=reader_settings.pulse_repetition_frequency_hz,
+        fft_points=reader_settings.fft_points,
+        latitude_deg=context.instrument.latitude_deg,
+        longitude_deg=context.instrument.longitude_deg,
+        altitude_m=context.instrument.altitude_m,
+        wavelength_m=context.instrument.wavelength_m,
+    )
+    ds = xr.concat(
+        (read_halo_typed(content, settings) for content in files),
+        dim="time",
+        data_vars="minimal",
+        coords="minimal",
+    )
+    ds["nqv"].values = ((ds.dv.max() - ds.dv.min()).data / 2).astype("f4")
+    ds["nqf"].values = (2 * ds.nqv.data / context.instrument.wavelength_m).astype("f4")
+    ds["resv"].values = (2 * ds.nqv.data / reader_settings.fft_points).astype("f4")
+    if (ds.delv == -999.0).all():
+        ds = ds.drop_vars(["delv"])
+    return _finalize_level1(ds, context, reader_settings, data_from, data_to)
+
+
+def _finalize_level1(
+    ds: xr.Dataset,
+    context: ProcessingContext,
+    reader_settings: WindCubeLevel1ReaderSettings,
+    data_from: datetime | None,
+    data_to: datetime | None,
+) -> xr.Dataset:
 
     if data_from is not None and data_to is not None:
         start = data_from - timedelta(minutes=context.retrieval.averaging_minutes)

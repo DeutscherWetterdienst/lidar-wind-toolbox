@@ -305,6 +305,36 @@ def test_typed_windcube_reader_matches_legacy_data() -> None:
     assert "processing_configuration" in actual.attrs
 
 
+def test_typed_halo_reader_matches_legacy_data() -> None:
+    from dataclasses import replace
+
+    from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
+    from lidar_wind_toolbox.processing import _combine_halo_level1, _legacy_reader_config
+
+    start = datetime(2021, 3, 1, 0, 0, tzinfo=UTC)
+    end = datetime(2021, 3, 1, 1, 0, tzinfo=UTC)
+    context = make_context()
+    context = replace(
+        context,
+        window=ProcessingWindow(start=start, end=end),
+        instrument=replace(context.instrument, system="halo"),
+    )
+    reader_settings = replace(make_reader_settings(), range_gate_length=48)
+    input_dir = Path(__file__).parent / "data" / "streamline" / "input"
+    contents = [sorted(input_dir.glob("*.hpl"))[0].read_bytes()]
+    reference = combine_lvl1_to_ds(
+        contents,
+        _legacy_reader_config(context=context, reader_settings=reader_settings),
+        start,
+        end,
+        start.replace(tzinfo=None),
+    )
+    actual = _combine_halo_level1(contents, context, reader_settings, start, end)
+    xr.testing.assert_equal(actual, reference)
+    assert "File_Configuration" not in actual.attrs
+    assert "processing_configuration" in actual.attrs
+
+
 def test_process_windcube_vad_files_daily_returns_level1_and_level2(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
