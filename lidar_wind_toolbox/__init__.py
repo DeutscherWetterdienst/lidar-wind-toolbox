@@ -13,8 +13,10 @@ from lidar_wind_toolbox.models import (
     WindRetrievalSettings,
 )
 from lidar_wind_toolbox.processing import (
+    process_vad_files,
     process_windcube_vad_files_daily,
     read_windcube_scan_files,
+    retrieve_vad,
     retrieve_windcube_vad,
 )
 from lidar_wind_toolbox.time_windows import build_processing_intervals, normalize_utc
@@ -30,8 +32,10 @@ __all__ = [
     "WindCubeLevel1ReaderSettings",
     "WindRetrievalSettings",
     "process_windcube_vad_files_daily",
+    "process_vad_files",
     "read_windcube_scan_files",
     "retrieve_windcube_vad",
+    "retrieve_vad",
     "save_figure",
     "write_dataset",
     "build_processing_intervals",

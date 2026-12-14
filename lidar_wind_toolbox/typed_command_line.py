@@ -16,10 +16,7 @@ from lidar_wind_toolbox.models import (
     WindCubeLevel1ReaderSettings,
     WindRetrievalSettings,
 )
-from lidar_wind_toolbox.processing import (
-    process_windcube_vad_files,
-    process_windcube_vad_files_daily,
-)
+from lidar_wind_toolbox.processing import process_vad_files, process_windcube_vad_files_daily
 
 
 def load_settings(path: Path, day: date) -> tuple[ProcessingContext, WindCubeLevel1ReaderSettings]:
@@ -71,7 +68,7 @@ def main(argv: list[str] | None = None) -> None:
             args.files, context=context, reader_settings=reader_settings
         )
     else:
-        level1, level2 = process_windcube_vad_files(
+        level1, level2 = process_vad_files(
             [path.read_bytes() for path in sorted(set(args.files))],
             context=context,
             reader_settings=reader_settings,

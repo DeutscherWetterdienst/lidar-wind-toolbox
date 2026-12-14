@@ -212,7 +212,25 @@ def process_windcube_vad_files(
     data_from: datetime,
     data_to: datetime,
 ) -> tuple[xr.Dataset, xr.Dataset]:
-    """Read WindCube scan files and retrieve the corresponding Level-2 VAD product."""
+    """Compatibility entry point for processing VAD file contents."""
+    return process_vad_files(
+        files,
+        context=context,
+        reader_settings=reader_settings,
+        data_from=data_from,
+        data_to=data_to,
+    )
+
+
+def process_vad_files(
+    files: list[bytes],
+    *,
+    context: ProcessingContext,
+    reader_settings: WindCubeLevel1ReaderSettings,
+    data_from: datetime,
+    data_to: datetime,
+) -> tuple[xr.Dataset, xr.Dataset]:
+    """Read Halo or WindCube file contents and retrieve their Level-2 VAD product."""
 
     context.window.start = data_from
     context.window.end = data_to
@@ -224,7 +242,7 @@ def process_windcube_vad_files(
         data_from=data_from,
         data_to=data_to,
     )
-    level2 = retrieve_windcube_vad(level1, context, True, reader_settings)
+    level2 = retrieve_vad(level1, context, True, reader_settings)
     return level1, level2
 
 
@@ -236,7 +254,19 @@ def retrieve_windcube_vad(
         WindCubeLevel1ReaderSettings
     ),
 ) -> xr.Dataset:
-    """Retrieve a daily Level-2 WindCube VAD product.
+    """Compatibility entry point for VAD retrieval."""
+    return retrieve_vad(dataset, context, skip_window_validation, reader_settings)
+
+
+def retrieve_vad(
+    dataset: xr.Dataset,
+    context: ProcessingContext,
+    skip_window_validation: bool = False,
+    reader_settings: WindCubeLevel1ReaderSettings | type[WindCubeLevel1ReaderSettings] = (
+        WindCubeLevel1ReaderSettings
+    ),
+) -> xr.Dataset:
+    """Retrieve a Level-2 Halo or WindCube VAD product.
 
     This public API does not read or write files.
     """

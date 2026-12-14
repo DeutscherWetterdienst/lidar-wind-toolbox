@@ -14,9 +14,9 @@ from lidar_wind_toolbox import (
     ProductMetadata,
     WindCubeLevel1ReaderSettings,
     WindRetrievalSettings,
+    process_vad_files,
 )
 from lidar_wind_toolbox.main_proc import write_netcdf
-from lidar_wind_toolbox.processing import process_windcube_vad_files
 
 
 @pytest.fixture(scope="module")
@@ -87,7 +87,7 @@ def produced_level_2(tmp_path_factory: pytest.TempPathFactory) -> Path:
     data_from = start_time
     data_to = end_time
 
-    _, level_2 = process_windcube_vad_files(
+    _, level_2 = process_vad_files(
         files,
         context=context,
         reader_settings=reader_settings,
