@@ -153,12 +153,35 @@ def test_typed_windcube_retrieval_matches_legacy_path(
     from dataclasses import replace
 
     from lidar_wind_toolbox.main_proc import process_dataset
+    from lidar_wind_toolbox.metadata import add_global_metadata
+    from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix
 
     context = make_context(blindzone_gates=blindzone_gates)
     context = replace(
-        context, retrieval=replace(context.retrieval, use_experimental_retrieval=experimental)
+        context,
+        retrieval=replace(
+            context.retrieval,
+            number_of_directions=5,
+            minimum_radial_velocities=4,
+            horizontal_directions=4,
+            use_experimental_retrieval=experimental,
+        ),
     )
-    source = native_windcube_level1_dataset()
+    azimuth = np.tile([0.0, 90.0, 180.0, 270.0, 0.0], 8)
+    elevation = np.tile([60.0, 60.0, 60.0, 60.0, 90.0], 8)
+    velocity = build_coordinate_matrix(azimuth, elevation) @ np.array([3.0, 2.0, 0.0])
+    radial = velocity[:, None] * np.array([1.0, 2.0])
+    source = xr.Dataset(
+        {
+            "radial_wind_speed": (("time", "gate_index"), radial),
+            "cnr": (("time", "gate_index"), np.zeros_like(radial)),
+            "azimuth": ("time", azimuth),
+            "elevation": ("time", elevation),
+            "range": ("gate_index", [50.0, 100.0]),
+            "range_gate_length": 50.0,
+        },
+        coords={"time": 1_767_225_600.0 + np.arange(azimuth.size) * 5},
+    )
     config = _legacy_reference_config(context, number_of_gates=2, range_gate_length=None)
     reference = process_dataset(
         source.copy(deep=True),
@@ -167,7 +190,13 @@ def test_typed_windcube_retrieval_matches_legacy_path(
         config,
     ).drop_vars("config")
     actual = retrieve_windcube_vad(source, context)
+    assert (actual.qwind == 1).any()
     xr.testing.assert_equal(actual, reference)
+    reference.attrs.pop("File_Configuration")
+    reference = add_global_metadata(reference, context)
+    for key, value in reference.attrs.items():
+        if key != "history":
+            assert actual.attrs[key] == value
 
 
 def test_typed_retrieval_parameters_match_legacy_mapping() -> None:
