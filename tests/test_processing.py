@@ -325,23 +325,23 @@ def test_typed_retrieval_passes_experimental_settings(monkeypatch: pytest.Monkey
             vertical_snr_threshold_db=-20.0,
         ),
     )
-    captured: dict[str, str] = {}
+    from lidar_wind_toolbox.domain.calculation import retrieve_array
 
-    def fake_process(
-        ds: xr.Dataset, start: datetime, end: datetime, cfg: dict[str, str]
-    ) -> xr.Dataset:
-        captured.update(cfg)
-        return xr.Dataset()
+    captured = []
 
-    monkeypatch.setattr("lidar_wind_toolbox.processing.process_dataset", fake_process)
+    def capture_parameters(scan, parameters, start, end, method):
+        captured.append(parameters)
+        return retrieve_array(scan, parameters, start, end, method)
+
+    monkeypatch.setattr("lidar_wind_toolbox.processing.retrieve_array", capture_parameters)
     retrieve_windcube_vad(native_windcube_level1_dataset(), context)
-    assert captured["EXPERIMENTAL_WIND_RETRIEVAL"] == "1"
-    assert captured["AZIMUTH_OFFSET"] == "20.0"
-    assert captured["EX_AZI"] == "110.0"
-    assert captured["N_HORI_DIRECTIONS"] == "4"
-    assert captured["CNS_RANGE_VERTICAL"] == "0.5"
-    assert captured["CNS_PERCENTAGE_VERTICAL"] == "60"
-    assert captured["SNR_THRESHOLD_VERTICAL"] == "-20"
+    assert len(captured) == 1
+    assert captured[0].azimuth_offset_degree == 20.0
+    assert captured[0].excluded_azimuths_degree == (110.0,)
+    assert captured[0].horizontal_directions == 4
+    assert captured[0].vertical_consensus_range_mps == 0.5
+    assert captured[0].vertical_consensus_percentage == 60
+    assert captured[0].vertical_snr_threshold_db == -20
 
 
 @pytest.mark.parametrize("experimental", [False, True])

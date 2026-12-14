@@ -6,16 +6,21 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
+from lidar_wind_toolbox.domain.calculation import retrieve_array
 from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
-from lidar_wind_toolbox.domain.models import RetrievalParameters
+from lidar_wind_toolbox.domain.models import RetrievalMethod, RetrievalParameters
 from lidar_wind_toolbox.exceptions import UnsupportedScanTypeError
 from lidar_wind_toolbox.hpl_files import hpl_files
-from lidar_wind_toolbox.main_proc import process_dataset
 from lidar_wind_toolbox.metadata import add_global_metadata
 from lidar_wind_toolbox.models import (
     ProcessingContext,
     WindCubeLevel1ReaderSettings,
     WindRetrievalSettings,
+)
+from lidar_wind_toolbox.retrieval.xarray_adapter import (
+    halo_scan,
+    wind_result_to_xarray,
+    windcube_scan,
 )
 
 
@@ -165,9 +170,7 @@ def retrieve_windcube_vad(
 ) -> xr.Dataset:
     """Retrieve a daily Level-2 WindCube VAD product.
 
-    This public API does not read or write files. The current implementation
-    uses the legacy numerical retrieval internally and may emit diagnostic
-    output to stdout.
+    This public API does not read or write files.
     """
 
     # if context.instrument.system != "windcube":
@@ -184,19 +187,6 @@ def retrieve_windcube_vad(
         _validate_daily_window(context)
     # Todo: make validation etc depending on instrument type or so
     # validate_normalized_windcube_level1(dataset)
-
-    if "radial_wind_speed" in dataset:
-        number_of_gates = int(dataset["radial_wind_speed"].shape[1])
-    elif "dv" in dataset:
-        number_of_gates = int(dataset["dv"].shape[1])
-    else:
-        raise ValueError("Could not get a source for the number of gates")
-
-    legacy_config = _legacy_config(
-        context,
-        number_of_gates=number_of_gates,
-        range_gate_length=reader_settings.range_gate_length,
-    )
 
     processing_start = context.window.start.astimezone(UTC).replace(tzinfo=None)
     processing_end = context.window.end.astimezone(UTC).replace(tzinfo=None)
@@ -220,17 +210,32 @@ def retrieve_windcube_vad(
                 retrieval_input["range"].diff(dim_name).mean().astype(np.float32)
             )
 
-    result = process_dataset(
-        retrieval_input,
+    if context.instrument.system == "halo":
+        if reader_settings.range_gate_length is None:
+            raise ValueError("Halo retrieval requires a range gate length")
+        scan = halo_scan(retrieval_input, reader_settings.range_gate_length)
+        method = RetrievalMethod.STANDARD_VAD
+    else:
+        scan = windcube_scan(retrieval_input)
+        method = RetrievalMethod.WINDCUBE_DBS
+
+    wind = retrieve_array(
+        scan,
+        _retrieval_parameters_from_settings(context.retrieval),
         processing_start,
         processing_end,
-        legacy_config,
+        method,
     )
-
-    # Remove legacy config-file-derived provenance.
-    result = result.drop_vars("config", errors="ignore")
-    result.attrs.pop("File_Configuration", None)
-
+    result = wind_result_to_xarray(
+        wind,
+        blindzone_gates=context.retrieval.blindzone_gates,
+        include_snr=context.retrieval.use_experimental_retrieval,
+        latitude=context.instrument.latitude_deg,
+        longitude=context.instrument.longitude_deg,
+        altitude=context.instrument.altitude_m,
+        wavelength=context.instrument.wavelength_m,
+    )
+    result.attrs["conventions"] = context.product.conventions
     result = add_global_metadata(result, context)
 
     processed_at = context.processed_at.astimezone(UTC)
