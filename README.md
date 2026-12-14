@@ -21,8 +21,11 @@ The experimental upstream wind and vertical-stare features are available in this
 package. See the [Experimental vertical-stare workflow](docs/experimental-vertical-stare-workflow.md)
 for settings and compatibility details, and [stare processing](docs/stare-processing.md) for usage.
 
-At the moment the public processing entry point is best understood as a
-VAD wind-profile retrieval for WindCube radial data.
+The typed VAD interface supports WindCube and Halo radial data. For in-memory
+file contents, `process_vad_files` returns Level-1 and Level-2 datasets;
+`retrieve_vad` processes an existing Level-1 dataset. Both select the
+instrument adapter from `ProcessingContext`. The existing
+`WindCubeLevel1ReaderSettings` model is currently also used for Halo input.
 
 For a daily WindCube VAD run, copy and adapt
 [`examples/windcube_vad.toml`](examples/windcube_vad.toml), then pass the native
