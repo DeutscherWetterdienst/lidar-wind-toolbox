@@ -1,4 +1,4 @@
-"""Command-line entry point for the typed WindCube VAD workflow."""
+"""Command-line entry point for the typed VAD workflow."""
 
 import argparse
 import tomllib
@@ -16,7 +16,10 @@ from lidar_wind_toolbox.models import (
     WindCubeLevel1ReaderSettings,
     WindRetrievalSettings,
 )
-from lidar_wind_toolbox.processing import process_windcube_vad_files_daily
+from lidar_wind_toolbox.processing import (
+    process_windcube_vad_files,
+    process_windcube_vad_files_daily,
+)
 
 
 def load_settings(path: Path, day: date) -> tuple[ProcessingContext, WindCubeLevel1ReaderSettings]:
@@ -32,8 +35,8 @@ def load_settings(path: Path, day: date) -> tuple[ProcessingContext, WindCubeLev
     if "excluded_azimuths_deg" in retrieval:
         retrieval["excluded_azimuths_deg"] = tuple(retrieval["excluded_azimuths_deg"])
     instrument = InstrumentMetadata(**settings["instrument"])
-    if instrument.system != "windcube":
-        raise ValueError("this command supports WindCube VAD input only")
+    if instrument.system not in ("windcube", "halo"):
+        raise ValueError("instrument.system must be 'windcube' or 'halo'")
     context = ProcessingContext(
         window=ProcessingWindow.for_utc_day(day),
         retrieval=WindRetrievalSettings(**retrieval),
@@ -47,7 +50,9 @@ def load_settings(path: Path, day: date) -> tuple[ProcessingContext, WindCubeLev
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Process WindCube VAD files for one UTC day")
+    parser = argparse.ArgumentParser(
+        description="Process WindCube or Halo VAD files for one UTC day"
+    )
     parser.add_argument("--version", action="version", version=version("lidar_wind_toolbox"))
     parser.add_argument("--config", required=True, type=Path, help="versioned TOML settings")
     parser.add_argument(
@@ -55,15 +60,24 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--output", required=True, type=Path, help="Level-2 NetCDF path")
     parser.add_argument("--level1-output", type=Path, help="optional Level-1 NetCDF path")
-    parser.add_argument("files", nargs="+", type=Path, help="native WindCube input files")
+    parser.add_argument("files", nargs="+", type=Path, help="native lidar input files")
     args = parser.parse_args(argv)
     try:
         context, reader_settings = load_settings(args.config, args.date)
     except (OSError, KeyError, TypeError, ValueError) as exc:
         parser.error(f"invalid settings: {exc}")
-    level1, level2 = process_windcube_vad_files_daily(
-        args.files, context=context, reader_settings=reader_settings
-    )
+    if context.instrument.system == "windcube":
+        level1, level2 = process_windcube_vad_files_daily(
+            args.files, context=context, reader_settings=reader_settings
+        )
+    else:
+        level1, level2 = process_windcube_vad_files(
+            [path.read_bytes() for path in sorted(set(args.files))],
+            context=context,
+            reader_settings=reader_settings,
+            data_from=context.window.start,
+            data_to=context.window.end,
+        )
     if args.level1_output is not None:
         write_dataset(level1, args.level1_output)
     write_dataset(level2, args.output)

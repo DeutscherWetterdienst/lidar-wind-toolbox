@@ -33,10 +33,13 @@ wind-lidar-vad --config site.toml --date 2026-10-25 \
   --output level2.nc --level1-output level1.nc WCS*.nc
 ```
 
+For Halo VAD, adapt [`examples/halo_vad.toml`](examples/halo_vad.toml) and pass
+the corresponding HPL input files instead.
+
 The TOML file declares `format_version = 1` and a product `processing_version`.
 The date denotes a UTC day; `--level1-output` is optional. Use
 `wind-lidar-vad --version` for the installed software version. This command
-currently covers WindCube VAD only; the legacy `wind-lidar-process` command
+currently covers WindCube and Halo VAD; the legacy `wind-lidar-process` command
 still provides the other workflows, including stare.
 
 ## Data Levels and Processing Stages

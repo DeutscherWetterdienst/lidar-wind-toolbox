@@ -1,0 +1,38 @@
+# Settings for wind-lidar-vad. Replace instrument and station values for your site.
+format_version = 1
+processing_version = "0.1.0"
+
+[instrument]
+system = "halo"
+instrument_type = "Halo Photonics Stream Line XR"
+instrument_serial_number = "44"
+latitude_deg = 52.209833
+longitude_deg = 14.128655
+altitude_m = 104.0
+wavelength_m = 1.552e-6
+
+[product]
+title = "Wind profile"
+institution = "Example Institute"
+site_location = "Example Site"
+
+[retrieval]
+number_of_directions = 24
+averaging_minutes = 30
+consensus_range_mps = 3.0
+consensus_percentage = 60.0
+snr_threshold_db = 0.0
+minimum_radial_velocities = 18
+condition_number_threshold = 1.6
+r2_threshold = 0.95
+blindzone_gates = 1
+horizontal_directions = 24
+
+[reader]
+pulse_duration_s = 3.84e-7
+points_per_gate = 16
+range_gate_length = 48
+pulses_per_direction = 30000
+pulse_repetition_frequency_hz = 10000.0
+fft_points = 1024
+focus_m = 65535.0

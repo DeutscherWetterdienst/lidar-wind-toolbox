@@ -8,6 +8,8 @@ from lidar_wind_toolbox.typed_command_line import load_settings, main
 
 EXAMPLE = Path(__file__).parents[1] / "examples" / "windcube_vad.toml"
 INPUT = Path(__file__).parent / "data" / "windcube" / "input"
+HALO_EXAMPLE = Path(__file__).parents[1] / "examples" / "halo_vad.toml"
+HALO_INPUT = Path(__file__).parent / "data" / "streamline" / "input"
 
 
 def test_load_settings_builds_typed_utc_context() -> None:
@@ -50,3 +52,22 @@ def test_cli_processes_native_files(tmp_path: Path) -> None:
         assert level1.sizes["time"] > 0
         assert "File_Configuration" not in level1.attrs
         assert level2.attrs["processing_version"] == "0.1.0"
+
+
+def test_cli_processes_halo_file(tmp_path: Path) -> None:
+    output = tmp_path / "wind.nc"
+    file = sorted(HALO_INPUT.glob("*.hpl"))[0]
+    main(
+        [
+            "--config",
+            str(HALO_EXAMPLE),
+            "--date",
+            "2021-03-01",
+            "--output",
+            str(output),
+            str(file),
+        ]
+    )
+    with xr.open_dataset(output) as level2:
+        assert "u" in level2
+        assert level2.sizes["time"] == 48
