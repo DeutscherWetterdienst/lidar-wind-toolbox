@@ -171,6 +171,31 @@ def test_typed_windcube_retrieval_matches_legacy_path(
     xr.testing.assert_equal(actual, reference)
 
 
+def test_typed_retrieval_parameters_match_legacy_mapping() -> None:
+    from dataclasses import replace
+
+    from lidar_wind_toolbox.domain.models import RetrievalParameters
+    from lidar_wind_toolbox.processing import _legacy_config, _retrieval_parameters_from_settings
+
+    context = make_context(blindzone_gates=1)
+    context = replace(
+        context,
+        retrieval=replace(
+            context.retrieval,
+            azimuth_offset_deg=20.0,
+            excluded_azimuths_deg=(10.0, 20.0),
+            horizontal_directions=4,
+            vertical_consensus_range_mps=1.2,
+            vertical_consensus_percentage=40,
+            vertical_snr_threshold_db=-10,
+        ),
+    )
+    legacy = _legacy_config(context, number_of_gates=2, range_gate_length=None)
+    assert _retrieval_parameters_from_settings(context.retrieval) == (
+        RetrievalParameters.from_legacy_config(legacy, gates=2)
+    )
+
+
 def test_read_windcube_scan_files_uses_explicit_reader_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

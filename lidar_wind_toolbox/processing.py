@@ -7,11 +7,36 @@ import numpy as np
 import xarray as xr
 
 from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
+from lidar_wind_toolbox.domain.models import RetrievalParameters
 from lidar_wind_toolbox.exceptions import UnsupportedScanTypeError
 from lidar_wind_toolbox.hpl_files import hpl_files
 from lidar_wind_toolbox.main_proc import process_dataset
 from lidar_wind_toolbox.metadata import add_global_metadata
-from lidar_wind_toolbox.models import ProcessingContext, WindCubeLevel1ReaderSettings
+from lidar_wind_toolbox.models import (
+    ProcessingContext,
+    WindCubeLevel1ReaderSettings,
+    WindRetrievalSettings,
+)
+
+
+def _retrieval_parameters_from_settings(settings: WindRetrievalSettings) -> RetrievalParameters:
+    return RetrievalParameters(
+        number_of_directions=settings.number_of_directions,
+        averaging_minutes=settings.averaging_minutes,
+        consensus_range_mps=settings.consensus_range_mps,
+        consensus_percentage=settings.consensus_percentage,
+        snr_threshold_db=settings.snr_threshold_db,
+        minimum_radial_velocities=settings.minimum_radial_velocities,
+        condition_number_threshold=settings.condition_number_threshold,
+        r2_threshold=settings.r2_threshold,
+        blindzone_gates=settings.blindzone_gates,
+        azimuth_offset_degree=settings.azimuth_offset_deg,
+        excluded_azimuths_degree=settings.excluded_azimuths_deg,
+        horizontal_directions=settings.horizontal_directions,
+        vertical_consensus_range_mps=settings.vertical_consensus_range_mps,
+        vertical_consensus_percentage=settings.vertical_consensus_percentage,
+        vertical_snr_threshold_db=settings.vertical_snr_threshold_db,
+    )
 
 
 def read_windcube_scan_files(
