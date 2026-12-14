@@ -216,3 +216,50 @@ def test_wind_no_smoothing_retains_original_flag():
     )
     assert (flags.sel(height=100.0) == 0).all().item()
     assert (flags.sel(height=200.0) == 5).all().item()
+
+
+def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path):
+    """Preserve the experimental numerical result across structural changes."""
+    from lidar_wind_toolbox.stare_proc import lvl2_stare_epsilon, stare_output_to_xarray
+
+    rng = np.random.default_rng(34)
+    times = pd.date_range("2024-07-20", periods=201, freq="6s")
+    heights = np.arange(1, 9) * 50.0
+    shape = (len(times), len(heights))
+    velocity = rng.normal(0, 0.5, shape).cumsum(axis=0) * 0.1
+    stare = xr.Dataset(
+        {
+            "dv": (("time", "range"), velocity),
+            "intensity": (("time", "range"), 1.1 + rng.uniform(0, 0.01, shape)),
+        },
+        coords={"time": times, "range": heights},
+    )
+    wind = xr.Dataset(
+        {"wspeed": (("time", "height"), np.full((4, len(heights)), 5.0))},
+        coords={
+            "time": pd.date_range("2024-07-19 23:50", periods=4, freq="10min"),
+            "height": heights,
+        },
+    )
+    internal = lvl2_stare_epsilon(
+        stare,
+        wind,
+        date_start=times[0],
+        date_end=times[-1],
+        binsize="10min",
+        snr_limit=0,
+        n_negatives=100,
+        u_time_smooth=1,
+        u_height_smooth=1,
+        min_sigma2=0,
+    )
+    assert internal.sizes == {"time": 2, "height": 8}
+    np.testing.assert_allclose(
+        internal.epsilon.values[0, :3], [6.72186666e-5, 2.11130706e-4, 1.16134855e-5], rtol=1e-5
+    )
+    output = stare_output_to_xarray(internal)
+    target = tmp_path / "stare.nc"
+    output.to_netcdf(target, encoding={name: {"zlib": True} for name in output.data_vars})
+    with xr.open_dataset(target) as reopened:
+        np.testing.assert_allclose(reopened.epsilon, internal.epsilon, rtol=1e-6)
+        np.testing.assert_array_equal(reopened.qepsilon, internal.qepsilon)
