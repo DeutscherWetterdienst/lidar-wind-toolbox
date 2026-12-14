@@ -24,6 +24,21 @@ for settings and compatibility details, and [stare processing](docs/stare-proces
 At the moment the public processing entry point is best understood as a
 VAD wind-profile retrieval for WindCube radial data.
 
+For a daily WindCube VAD run, copy and adapt
+[`examples/windcube_vad.toml`](examples/windcube_vad.toml), then pass the native
+input files explicitly:
+
+```sh
+wind-lidar-vad --config site.toml --date 2026-10-25 \
+  --output level2.nc --level1-output level1.nc WCS*.nc
+```
+
+The TOML file declares `format_version = 1` and a product `processing_version`.
+The date denotes a UTC day; `--level1-output` is optional. Use
+`wind-lidar-vad --version` for the installed software version. This command
+currently covers WindCube VAD only; the legacy `wind-lidar-process` command
+still provides the other workflows, including stare.
+
 ## Data Levels and Processing Stages
 
 The toolbox distinguishes between three stages of data representation:

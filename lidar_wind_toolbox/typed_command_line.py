@@ -1,0 +1,69 @@
+"""Command-line entry point for the typed WindCube VAD workflow."""
+
+import argparse
+import tomllib
+from datetime import UTC, date, datetime
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+
+from lidar_wind_toolbox.io_functions import write_dataset
+from lidar_wind_toolbox.models import (
+    InstrumentMetadata,
+    ProcessingContext,
+    ProcessingWindow,
+    ProductMetadata,
+    WindCubeLevel1ReaderSettings,
+    WindRetrievalSettings,
+)
+from lidar_wind_toolbox.processing import process_windcube_vad_files_daily
+
+
+def load_settings(path: Path, day: date) -> tuple[ProcessingContext, WindCubeLevel1ReaderSettings]:
+    """Load versioned TOML settings for one UTC processing day."""
+    with path.open("rb") as file:
+        settings: dict[str, Any] = tomllib.load(file)
+    if settings.get("format_version") != 1:
+        raise ValueError("format_version must be 1")
+    processing_version = settings["processing_version"]
+    if not isinstance(processing_version, str) or not processing_version:
+        raise ValueError("processing_version must be a non-empty string")
+    retrieval = dict(settings["retrieval"])
+    if "excluded_azimuths_deg" in retrieval:
+        retrieval["excluded_azimuths_deg"] = tuple(retrieval["excluded_azimuths_deg"])
+    instrument = InstrumentMetadata(**settings["instrument"])
+    if instrument.system != "windcube":
+        raise ValueError("this command supports WindCube VAD input only")
+    context = ProcessingContext(
+        window=ProcessingWindow.for_utc_day(day),
+        retrieval=WindRetrievalSettings(**retrieval),
+        instrument=instrument,
+        product=ProductMetadata(**settings["product"]),
+        scan_type="vad",
+        processing_version=processing_version,
+        processed_at=datetime.now(UTC),
+    )
+    return context, WindCubeLevel1ReaderSettings(**settings["reader"])
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Process WindCube VAD files for one UTC day")
+    parser.add_argument("--version", action="version", version=version("lidar_wind_toolbox"))
+    parser.add_argument("--config", required=True, type=Path, help="versioned TOML settings")
+    parser.add_argument(
+        "--date", required=True, type=date.fromisoformat, help="UTC day (YYYY-MM-DD)"
+    )
+    parser.add_argument("--output", required=True, type=Path, help="Level-2 NetCDF path")
+    parser.add_argument("--level1-output", type=Path, help="optional Level-1 NetCDF path")
+    parser.add_argument("files", nargs="+", type=Path, help="native WindCube input files")
+    args = parser.parse_args(argv)
+    try:
+        context, reader_settings = load_settings(args.config, args.date)
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        parser.error(f"invalid settings: {exc}")
+    level1, level2 = process_windcube_vad_files_daily(
+        args.files, context=context, reader_settings=reader_settings
+    )
+    if args.level1_output is not None:
+        write_dataset(level1, args.level1_output)
+    write_dataset(level2, args.output)

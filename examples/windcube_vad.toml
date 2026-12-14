@@ -1,0 +1,35 @@
+# Settings for wind-lidar-vad. Replace instrument and station values for your site.
+format_version = 1
+processing_version = "0.1.0"
+
+[instrument]
+system = "windcube"
+instrument_type = "WindCube Scan"
+instrument_serial_number = "197"
+latitude_deg = 46.8
+longitude_deg = 6.9
+altitude_m = 490.0
+wavelength_m = 1.552e-6
+
+[product]
+title = "Wind profile"
+institution = "Example Institute"
+site_location = "Example Site"
+
+[retrieval]
+number_of_directions = 12
+averaging_minutes = 10
+consensus_range_mps = 3.0
+consensus_percentage = 60.0
+snr_threshold_db = 0.0
+minimum_radial_velocities = 10
+condition_number_threshold = 10.0
+r2_threshold = 0.95
+
+[reader]
+pulse_duration_s = 4.01e-7
+points_per_gate = 10
+pulses_per_direction = 3000
+pulse_repetition_frequency_hz = 10000.0
+fft_points = 1024
+focus_m = 500.0

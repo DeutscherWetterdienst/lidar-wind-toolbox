@@ -27,6 +27,7 @@ dev = [
 
 [project.scripts]
 wind-lidar-process = "lidar_wind_toolbox.command_line:main"
+wind-lidar-vad = "lidar_wind_toolbox.typed_command_line:main"
 
 [build-system]
 requires = ["hatchling"]
