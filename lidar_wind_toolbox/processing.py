@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
+from lidar_wind_toolbox.adapter.windcube import read_wc_type
 from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
 from lidar_wind_toolbox.domain.models import RetrievalMethod, RetrievalParameters
 from lidar_wind_toolbox.exceptions import UnsupportedScanTypeError
@@ -65,19 +66,8 @@ def read_windcube_scan_files(
         raise ValueError("files must not be empty")
 
     files_hpl = hpl_files.filelist_to_hpl_files(files, context.instrument.system)
-    processing_day = context.window.start.astimezone(UTC).replace(tzinfo=None)
-
-    confDict = _legacy_reader_config(
-        context=context,
-        reader_settings=reader_settings,
-    )
-
-    return combine_lvl1_to_ds(
-        [path.read_bytes() for path in files_hpl.file_paths],
-        confDict,
-        None,
-        None,
-        processing_day,
+    return _combine_windcube_level1(
+        [path.read_bytes() for path in files_hpl.file_paths], context, reader_settings
     )
 
 
@@ -104,8 +94,10 @@ def read_windcube_scan_files_bytes(
     if not files:
         raise ValueError("files must not be empty")
 
-    processing_day = context.window.start.astimezone(UTC).replace(tzinfo=None)
+    if context.instrument.system == "windcube":
+        return _combine_windcube_level1(files, context, reader_settings, data_from, data_to)
 
+    processing_day = context.window.start.astimezone(UTC).replace(tzinfo=None)
     return combine_lvl1_to_ds(
         files,
         _legacy_reader_config(
@@ -116,6 +108,54 @@ def read_windcube_scan_files_bytes(
         data_to,
         processing_day,
     )
+
+
+def _combine_windcube_level1(
+    files: list[bytes],
+    context: ProcessingContext,
+    reader_settings: WindCubeLevel1ReaderSettings,
+    data_from: datetime | None = None,
+    data_to: datetime | None = None,
+) -> xr.Dataset:
+    """Combine native WindCube files using typed settings."""
+    datasets = [read_wc_type(content) for content in files]
+    readable = [dataset for dataset in datasets if dataset is not False]
+    if not readable:
+        raise ValueError("No readable WindCube input files")
+    ds = xr.concat(readable, dim="time", data_vars="minimal", compat="override", coords="minimal")
+    ds["nqv"] = ((ds.radial_wind_speed.max() - ds.radial_wind_speed.min()).data / 2).astype("f4")
+    ds["nqf"] = (2 * ds.nqv.data / context.instrument.wavelength_m).astype("f4")
+    ds["resv"] = (2 * ds.nqv.data / reader_settings.fft_points).astype("f4")
+
+    if data_from is not None and data_to is not None:
+        start = data_from - timedelta(minutes=context.retrieval.averaging_minutes)
+        end = data_to
+    else:
+        start = context.window.start.astimezone(UTC).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        end = start + timedelta(days=1)
+
+    def timestamp(value: datetime) -> float:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.timestamp()
+
+    ds = ds.isel(time=np.where((ds.time >= timestamp(start)) & (ds.time <= timestamp(end)))[0])
+    ds = add_global_metadata(ds, context)
+    ds.attrs["conventions"] = context.product.conventions
+    ds.attrs["history"] = (
+        f"Processed by lidar_wind_toolbox {context.processing_version} "
+        f"at {context.processed_at.astimezone(UTC).isoformat().replace('+00:00', 'Z')}"
+    )
+    ds.attrs["processing_configuration"] = json.dumps(
+        {"retrieval": asdict(context.retrieval), "reader": asdict(reader_settings)},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    ds.time.attrs["units"] = "seconds since 1970-01-01 00:00:00"
+    ds.time.encoding["units"] = "seconds since 1970-01-01 00:00:00"
+    return ds
 
 
 def process_windcube_vad_files_daily(

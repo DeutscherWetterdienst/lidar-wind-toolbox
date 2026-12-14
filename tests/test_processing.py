@@ -1,6 +1,5 @@
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 import pytest
@@ -246,16 +245,12 @@ def test_read_windcube_scan_files_uses_explicit_reader_settings(
 
     def fake_combine(
         file_contents: list[bytes],
-        conf_dict: dict[str, str],
-        data_from: Optional[datetime],
-        data_to: Optional[datetime],
-        date_chosen: datetime,
-        time_chosen: datetime | None = None,
+        context: ProcessingContext,
+        reader_settings: WindCubeLevel1ReaderSettings,
     ) -> xr.Dataset:
         captured["file_contents"] = file_contents
-        captured["conf_dict"] = conf_dict
-        captured["date_chosen"] = date_chosen
-        captured["time_chosen"] = time_chosen
+        captured["context"] = context
+        captured["reader_settings"] = reader_settings
         return expected_dataset
 
     monkeypatch.setattr(
@@ -263,7 +258,7 @@ def test_read_windcube_scan_files_uses_explicit_reader_settings(
         fake_filelist_to_hpl_files,
     )
     monkeypatch.setattr(
-        "lidar_wind_toolbox.processing.combine_lvl1_to_ds",
+        "lidar_wind_toolbox.processing._combine_windcube_level1",
         fake_combine,
     )
 
@@ -280,17 +275,34 @@ def test_read_windcube_scan_files_uses_explicit_reader_settings(
     assert result is expected_dataset
     assert captured["files"] == files
     assert captured["inst_type"] == "windcube"
-    assert captured["time_chosen"] is None
+    assert captured["file_contents"] == [b"dummy"]
+    assert captured["context"] == context
+    assert captured["reader_settings"] == reader_settings
 
-    conf_dict = captured["conf_dict"]
-    assert isinstance(conf_dict, dict)
-    assert conf_dict["VERSION"] == context.processing_version
-    assert conf_dict["PULS_DURATION"] == str(reader_settings.pulse_duration_s)
-    assert conf_dict["NUMBER_OF_GATE_POINTS"] == str(reader_settings.points_per_gate)
-    assert conf_dict["PULSES_PER_DIRECTION"] == str(reader_settings.pulses_per_direction)
-    assert conf_dict["PULS_REPETITION_FREQ"] == str(reader_settings.pulse_repetition_frequency_hz)
-    assert conf_dict["FFT_POINTS"] == str(reader_settings.fft_points)
-    assert conf_dict["FOCUS"] == str(reader_settings.focus_m)
+
+def test_typed_windcube_reader_matches_legacy_data() -> None:
+    from dataclasses import replace
+
+    from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
+    from lidar_wind_toolbox.processing import _combine_windcube_level1, _legacy_reader_config
+
+    start = datetime(2026, 10, 25, 0, 0, tzinfo=UTC)
+    end = datetime(2026, 10, 25, 1, 0, tzinfo=UTC)
+    context = replace(make_context(), window=ProcessingWindow(start=start, end=end))
+    reader_settings = make_reader_settings()
+    input_dir = Path(__file__).parent / "data" / "windcube" / "input"
+    contents = [path.read_bytes() for path in sorted(input_dir.glob("*.nc"))[:3]]
+    reference = combine_lvl1_to_ds(
+        contents,
+        _legacy_reader_config(context=context, reader_settings=reader_settings),
+        start,
+        end,
+        start.replace(tzinfo=None),
+    )
+    actual = _combine_windcube_level1(contents, context, reader_settings, start, end)
+    xr.testing.assert_equal(actual, reference)
+    assert "File_Configuration" not in actual.attrs
+    assert "processing_configuration" in actual.attrs
 
 
 def test_process_windcube_vad_files_daily_returns_level1_and_level2(
