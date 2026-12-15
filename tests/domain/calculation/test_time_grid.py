@@ -85,3 +85,84 @@ def test_offset_shifts_bin_edges_across_midnight() -> None:
         grid.edges.astype("datetime64[s]"),
         np.array(["2023-12-31T22:00:00", "2023-12-31T22:10:00"], dtype="datetime64[s]"),
     )
+
+
+def test_timezone_aware_bounds_are_converted_to_utc() -> None:
+    from datetime import timedelta, timezone
+
+    berlin_offset = timezone(timedelta(hours=2))
+    samples = np.array(["2023-12-31T22:00:00", "2023-12-31T22:09:59"], dtype="datetime64[s]")
+    grid = build_time_grid(
+        samples,
+        datetime(2024, 1, 1, 0, 0, tzinfo=berlin_offset),
+        datetime(2024, 1, 1, 0, 10, tzinfo=berlin_offset),
+        10,
+    )
+    np.testing.assert_array_equal(grid.sample_bin, [0, 0])
+    np.testing.assert_array_equal(
+        grid.edges.astype("datetime64[s]"),
+        np.array(["2023-12-31T22:00:00", "2023-12-31T22:10:00"], dtype="datetime64[s]"),
+    )
+
+
+def test_dst_fallback_uses_elapsed_utc_time() -> None:
+    from zoneinfo import ZoneInfo
+
+    london = ZoneInfo("Europe/London")
+    start = datetime(2024, 10, 27, 1, 30, tzinfo=london, fold=0)
+    end = datetime(2024, 10, 27, 1, 30, tzinfo=london, fold=1)
+    samples = np.array(["2024-10-27T00:30:00", "2024-10-27T01:15:00"], dtype="datetime64[s]")
+    grid = build_time_grid(samples, start, end, 30)
+
+    np.testing.assert_array_equal(grid.sample_bin, [0, 1])
+    np.testing.assert_array_equal(
+        grid.edges.astype("datetime64[s]"),
+        np.array(
+            ["2024-10-27T00:30", "2024-10-27T01:00", "2024-10-27T01:30"], dtype="datetime64[s]"
+        ),
+    )
+
+
+def test_aware_bounds_cannot_also_apply_legacy_offset() -> None:
+    from datetime import timezone
+
+    with pytest.raises(ValueError, match="offset.*timezone-aware"):
+        build_time_grid(
+            np.array([], dtype="datetime64[s]"),
+            datetime(2024, 1, 1, tzinfo=timezone.utc),
+            datetime(2024, 1, 1, 0, 10, tzinfo=timezone.utc),
+            10,
+            offset=2,
+        )
+
+
+def test_time_grid_rejects_mixed_naive_and_aware_bounds() -> None:
+    from datetime import timezone
+
+    with pytest.raises(ValueError, match="both.*timezone"):
+        build_time_grid(
+            np.array([], dtype="datetime64[s]"),
+            datetime(2024, 1, 1),
+            datetime(2024, 1, 1, 0, 10, tzinfo=timezone.utc),
+            10,
+        )
+
+
+def test_float_unix_timestamps_are_seconds_including_fractions() -> None:
+    samples = np.array([1704067199.9, 1704067200.0, 1704067799.9, 1704067800.0, np.nan])
+    grid = build_time_grid(samples, datetime(2024, 1, 1), datetime(2024, 1, 1, 0, 10), 10)
+    np.testing.assert_array_equal(grid.sample_bin, [-1, 0, 0, -1, -1])
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "averaging_minutes"),
+    [
+        (datetime(2024, 1, 1), datetime(2024, 1, 1), 10),
+        (datetime(2024, 1, 1, 0, 10), datetime(2024, 1, 1), 10),
+        (datetime(2024, 1, 1), datetime(2024, 1, 1, 0, 10), 0),
+        (datetime(2024, 1, 1), datetime(2024, 1, 1, 0, 10, 1), 10),
+    ],
+)
+def test_time_grid_rejects_invalid_windows(start, end, averaging_minutes) -> None:
+    with pytest.raises(ValueError):
+        build_time_grid(np.array([], dtype="datetime64[s]"), start, end, averaging_minutes)
