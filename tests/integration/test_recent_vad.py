@@ -1,10 +1,11 @@
 """Exercise a recent-data processing window with native WindCube files."""
 
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
+import xarray as xr
 
 from lidar_wind_toolbox import ProcessingWindow, process_vad_files
 from lidar_wind_toolbox.typed_command_line import load_settings
@@ -33,6 +34,20 @@ def test_process_recent_windcube_window() -> None:
     np.testing.assert_array_equal(level2.time.values, [end.timestamp()])
     np.testing.assert_array_equal(level2.time_bnds.values, [[start.timestamp(), end.timestamp()]])
     assert (level2.qwind.values == 1).any()
+
+    # Equivalent bounds in UTC+2 must select and retrieve the same observations.
+    local = timezone(timedelta(hours=2))
+    local_level1, local_level2 = process_vad_files(
+        [path.read_bytes() for path in files],
+        context=context,
+        reader_settings=reader,
+        data_from=start.astimezone(local),
+        data_to=end.astimezone(local),
+    )
+    xr.testing.assert_identical(local_level1, level1)
+    xr.testing.assert_identical(local_level2, level2)
+    assert context.window.start == start
+    assert context.window.end == end
 
 
 def test_process_recent_halo_window() -> None:
