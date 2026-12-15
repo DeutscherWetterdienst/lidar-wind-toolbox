@@ -55,3 +55,37 @@ def test_instrument_adapter_preserves_subsecond_utc_time(instrument, numeric_sec
     np.testing.assert_array_equal(grid.sample_bin, [-1, 0])
     np.testing.assert_array_equal(grid.bounds, [[1704067200.5, 1704067800.5]])
     np.testing.assert_array_equal(grid.timestamps, [1704067800.5])
+
+
+def test_local_bounds_and_fractional_seconds_survive_netcdf_output(tmp_path) -> None:
+    from datetime import timezone
+
+    from lidar_wind_toolbox import write_dataset
+    from lidar_wind_toolbox.domain.models import WindRetrievalResult
+    from lidar_wind_toolbox.retrieval.xarray_adapter import wind_result_to_xarray
+
+    utc_plus_two = timezone(timedelta(hours=2))
+    start = datetime(2024, 1, 1, 0, 0, 0, 500000, tzinfo=utc_plus_two)
+    end = start + timedelta(minutes=10)
+    sample = np.array(["2023-12-31T22:00:01"], dtype="datetime64[ns]")
+    grid = build_time_grid(sample, start, end, 10)
+    result = WindRetrievalResult(
+        time=grid.timestamps,
+        time_bounds=grid.bounds,
+        height=np.array([100.0, 200.0]),
+        height_bounds=np.array([[75.0, 125.0], [175.0, 225.0]]),
+        horizontal_width=np.array([50.0, 100.0]),
+    )
+    output = tmp_path / "wind.nc"
+    write_dataset(wind_result_to_xarray(result), output)
+
+    with xr.open_dataset(output) as reopened:
+        np.testing.assert_array_equal(
+            reopened.time.values, np.array(["2023-12-31T22:10:00.500"], dtype="datetime64[ns]")
+        )
+        np.testing.assert_array_equal(
+            reopened.time_bnds.values,
+            np.array(
+                [["2023-12-31T22:00:00.500", "2023-12-31T22:10:00.500"]], dtype="datetime64[ns]"
+            ),
+        )
