@@ -10,10 +10,12 @@ import xarray as xr
 from lidar_wind_toolbox.stare.calculation import (
     _ensure_height_dim,
     _replace_time_bins_with_midpoints,
-    add_epsilon_uncertainty,
     build_u_for_epsilon_xr,
     estimate_epsilon_from_vertical_stare,
     screen_stare_dv_with_snr,
+)
+from lidar_wind_toolbox.stare.calculation import (
+    add_epsilon_uncertainty as add_epsilon_uncertainty,
 )
 
 # -----------------------------------------------------------------------------
@@ -335,15 +337,14 @@ def process_stare_l2_from_ds(ds_stare, ds_wind, date_chosen, confDict):
     """
     Config-driven in-memory stare processing.
     """
-    binsize = f"{_parse_int(confDict, 'STARE_AVG_MIN', confDict.get('AVG_MIN', 10))}min"
-    date_start, date_end = _get_daily_timerange(date_chosen)
+    from lidar_wind_toolbox.stare.api import _retrieve_stare_internal
+    from lidar_wind_toolbox.stare.settings import StareRetrievalSettings
 
-    eps_internal = lvl2_stare_epsilon(
-        ds_stare=ds_stare,
-        ds_wind=ds_wind,
-        date_start=date_start,
-        date_end=date_end,
-        binsize=binsize,
+    date_start, date_end = _get_daily_timerange(date_chosen)
+    fit_lags = _parse_fit_lags(confDict, "STARE_FIT_LAGS", "1,3")
+    add_uncertainty = _parse_bool(confDict, "STARE_ADD_EPSILON_UNCERTAINTY", False)
+    settings = StareRetrievalSettings(
+        averaging_minutes=_parse_int(confDict, "STARE_AVG_MIN", confDict.get("AVG_MIN", 10)),
         dv_name=_parse_str(confDict, "STARE_DV_NAME", "dv"),
         intensity_name=_parse_str(confDict, "STARE_INTENSITY_NAME", "intensity"),
         range_name=_parse_str(confDict, "STARE_RANGE_NAME", "range"),
@@ -363,22 +364,19 @@ def process_stare_l2_from_ds(ds_stare, ds_wind, date_chosen, confDict):
         u_time_smooth=_parse_int(confDict, "STARE_U_TIME_SMOOTH", 6),
         u_height_smooth=_parse_int(confDict, "STARE_U_HEIGHT_SMOOTH", 3),
         u_use_median=_parse_bool(confDict, "STARE_U_USE_MEDIAN", True),
-        lags=_parse_list_of_ints(confDict, "STARE_LAGS", "0,1,2,3"),
-        fit_lags=_parse_fit_lags(confDict, "STARE_FIT_LAGS", "1,3"),
+        lags=tuple(_parse_list_of_ints(confDict, "STARE_LAGS", "0,1,2,3").tolist()),
+        fit_lags=(fit_lags.start, fit_lags.stop),
         sample_spacing_seconds=_parse_float(confDict, "STARE_SAMPLE_SPACING_SECONDS", 6.0),
         beam_divergence_half_angle_rad=_parse_float(confDict, "STARE_BEAM_DIVERGENCE_RAD", 0.0),
         min_sigma2=_parse_float(confDict, "STARE_MIN_SIGMA2", 1e-7),
+        add_epsilon_uncertainty=add_uncertainty,
+        epsilon_min_samples=(
+            _parse_int(confDict, "STARE_EPSILON_MIN_SAMPLES", 3) if add_uncertainty else 3
+        ),
     )
-
-    if _parse_bool(confDict, "STARE_ADD_EPSILON_UNCERTAINTY", False):
-        eps_internal = add_epsilon_uncertainty(
-            eps_internal,
-            binsize=binsize,
-            sample_spacing_seconds=_parse_float(confDict, "STARE_SAMPLE_SPACING_SECONDS", 6.0),
-            beam_divergence_half_angle_rad=_parse_float(confDict, "STARE_BEAM_DIVERGENCE_RAD", 0.0),
-            min_samples=_parse_int(confDict, "STARE_EPSILON_MIN_SAMPLES", 3),
-        )
-
+    eps_internal = _retrieve_stare_internal(
+        ds_stare, ds_wind, settings=settings, start=date_start, end=date_end
+    )
     return stare_output_to_xarray(eps_internal, confDict=confDict)
 
 

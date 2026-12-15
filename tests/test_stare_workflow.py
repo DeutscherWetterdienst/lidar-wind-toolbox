@@ -340,3 +340,72 @@ def test_typed_stare_api_matches_legacy_processing(synthetic_stare_inputs, uncer
     assert np.isfinite(actual.epsilon.values[:2]).all()
     assert ("epsilon_uncertainty" in actual) is uncertainty
     assert "config" not in actual
+
+
+def test_legacy_stare_settings_are_parsed_at_boundary(monkeypatch):
+    from lidar_wind_toolbox.stare import StareRetrievalSettings
+    from lidar_wind_toolbox.stare.processing import process_stare_l2_from_ds
+
+    captured = {}
+    internal = xr.Dataset()
+
+    def fake_retrieve(stare, wind, *, settings, start, end):
+        captured.update(settings=settings, start=start, end=end)
+        return internal
+
+    monkeypatch.setattr("lidar_wind_toolbox.stare.api._retrieve_stare_internal", fake_retrieve)
+    monkeypatch.setattr(
+        "lidar_wind_toolbox.stare.processing.stare_output_to_xarray", lambda ds, confDict: ds
+    )
+    config = {
+        "AVG_MIN": "15",
+        "STARE_ELEVATION_DEG": "80",
+        "STARE_DV_NAME": "velocity",
+        "STARE_INTENSITY_NAME": "signal",
+        "STARE_RANGE_NAME": "distance",
+        "STARE_TIME_NAME": "timestamp",
+        "STARE_WIND_NAME": "wind",
+        "STARE_SNR_LIMIT": "2",
+        "STARE_N_NEGATIVES": "7",
+        "STARE_NOISE_MIN": "0.0001",
+        "STARE_NOISE_SMOOTH_MIN": "0.0002",
+        "STARE_U_MIN": "0.5",
+        "STARE_U_TIME_SMOOTH": "3",
+        "STARE_U_HEIGHT_SMOOTH": "2",
+        "STARE_U_USE_MEDIAN": "no",
+        "STARE_LAGS": "0,1,2,3,4,5",
+        "STARE_FIT_LAGS": "2,5",
+        "STARE_SAMPLE_SPACING_SECONDS": "4",
+        "STARE_BEAM_DIVERGENCE_RAD": "0.02",
+        "STARE_MIN_SIGMA2": "0.001",
+        "STARE_ADD_EPSILON_UNCERTAINTY": "yes",
+        "STARE_EPSILON_MIN_SAMPLES": "4",
+    }
+    assert process_stare_l2_from_ds(xr.Dataset(), xr.Dataset(), DATE, config) is internal
+    assert captured["settings"] == StareRetrievalSettings(
+        averaging_minutes=15,
+        dv_name="velocity",
+        intensity_name="signal",
+        range_name="distance",
+        time_name="timestamp",
+        wind_name="wind",
+        stare_elevation_deg=80,
+        wind_support_elevation_deg=80,
+        snr_limit=2,
+        n_negatives=7,
+        noise_min=0.0001,
+        noise_smooth_min=0.0002,
+        u_min=0.5,
+        u_time_smooth=3,
+        u_height_smooth=2,
+        u_use_median=False,
+        lags=(0, 1, 2, 3, 4, 5),
+        fit_lags=(2, 5),
+        sample_spacing_seconds=4,
+        beam_divergence_half_angle_rad=0.02,
+        min_sigma2=0.001,
+        add_epsilon_uncertainty=True,
+        epsilon_min_samples=4,
+    )
+    assert captured["start"] == pd.Timestamp("2024-07-20")
+    assert captured["end"] == pd.Timestamp("2024-07-21")
