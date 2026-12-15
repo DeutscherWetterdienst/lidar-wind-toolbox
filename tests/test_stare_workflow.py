@@ -231,10 +231,8 @@ def test_wind_no_smoothing_retains_original_flag():
     assert (flags.sel(height=200.0) == 5).all().item()
 
 
-def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path):
-    """Preserve the experimental numerical result across structural changes."""
-    from lidar_wind_toolbox.stare.processing import lvl2_stare_epsilon, stare_output_to_xarray
-
+@pytest.fixture
+def synthetic_stare_inputs():
     rng = np.random.default_rng(34)
     times = pd.date_range("2024-07-20", periods=201, freq="6s")
     heights = np.arange(1, 9) * 50.0
@@ -254,6 +252,15 @@ def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path):
             "height": heights,
         },
     )
+    return stare, wind
+
+
+def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path, synthetic_stare_inputs):
+    """Preserve the experimental numerical result across structural changes."""
+    from lidar_wind_toolbox.stare.processing import lvl2_stare_epsilon, stare_output_to_xarray
+
+    stare, wind = synthetic_stare_inputs
+    times = pd.DatetimeIndex(stare.time.values)
     internal = lvl2_stare_epsilon(
         stare,
         wind,
@@ -276,3 +283,25 @@ def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path):
     with xr.open_dataset(target) as reopened:
         np.testing.assert_allclose(reopened.epsilon, internal.epsilon, rtol=1e-6)
         np.testing.assert_array_equal(reopened.qepsilon, internal.qepsilon)
+
+
+def test_legacy_stare_processing_produces_expected_values(synthetic_stare_inputs):
+    from lidar_wind_toolbox.stare.processing import process_stare_l2_from_ds
+
+    stare, wind = synthetic_stare_inputs
+    config = {
+        "STARE_AVG_MIN": "10",
+        "STARE_SNR_LIMIT": "0",
+        "STARE_N_NEGATIVES": "100",
+        "STARE_U_TIME_SMOOTH": "1",
+        "STARE_U_HEIGHT_SMOOTH": "1",
+        "STARE_MIN_SIGMA2": "0",
+        "STARE_ADD_EPSILON_UNCERTAINTY": "1",
+    }
+    result = process_stare_l2_from_ds(stare, wind, DATE, config)
+    assert result.sizes == {"time": 144, "height": 8}
+    np.testing.assert_allclose(
+        result.epsilon.values[0, :3], [6.72186666e-5, 2.11130706e-4, 1.16134855e-5], rtol=1e-5
+    )
+    assert "epsilon_uncertainty" in result
+    assert "STARE_ADD_EPSILON_UNCERTAINTY=1" in result.config.item()
