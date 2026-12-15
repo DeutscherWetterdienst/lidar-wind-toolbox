@@ -429,3 +429,39 @@ def test_typed_stare_api_infers_daily_bounds(synthetic_stare_inputs):
         stare, wind, settings=settings, start=DATE, end=DATE + timedelta(days=1)
     )
     xr.testing.assert_identical(inferred, explicit)
+
+
+def test_daily_stare_runner_works_without_client(tmp_path, synthetic_stare_inputs):
+    from lidar_wind_toolbox.stare.processing import run_stare_l2_daily
+
+    stare, wind = synthetic_stare_inputs
+    config = {
+        "NC_STARE_L1_PATH": str(tmp_path / "stare"),
+        "NC_STARE_L1_BASENAME": "stare_",
+        "NC_WIND_L2_PATH": str(tmp_path / "wind"),
+        "NC_WIND_L2_BASENAME": "wind_",
+        "NC_STARE_L2_PATH": str(tmp_path / "output"),
+        "NC_STARE_L2_BASENAME": "l2_",
+        "STARE_AVG_MIN": "10",
+        "STARE_SNR_LIMIT": "0",
+        "STARE_N_NEGATIVES": "100",
+        "STARE_U_TIME_SMOOTH": "1",
+        "STARE_U_HEIGHT_SMOOTH": "1",
+        "STARE_MIN_SIGMA2": "0",
+    }
+    stare_file = Path(build_stare_l1_filename(config, DATE))
+    wind_file = Path(build_wind_l2_filename(config, DATE))
+    stare_file.parent.mkdir(parents=True)
+    wind_file.parent.mkdir(parents=True)
+    stare.to_netcdf(stare_file)
+    wind.to_netcdf(wind_file)
+
+    output_path = Path(run_stare_l2_daily(DATE, config))
+    with xr.open_dataset(output_path) as result:
+        assert result.sizes == {"time": 144, "height": 8}
+        np.testing.assert_allclose(
+            result.epsilon.values[0, :3],
+            [6.72186666e-5, 2.11130706e-4, 1.16134855e-5],
+            rtol=1e-5,
+        )
+        assert "config" in result
