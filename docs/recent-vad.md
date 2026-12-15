@@ -1,5 +1,7 @@
 # Processing a recent VAD window
 
+NRT means **Near Real Time**: processing measurements shortly after they arrive.
+
 The removed legacy `hpl_l1_l2nrt` and `hpl_l2nrt` commands aimed to process the most recent `AVG_MIN` minutes. The typed Python API can process a recent window with `process_vad_files`, for Halo or WindCube VAD. This is a way to obtain a similar product; it has not been shown to reproduce the separate legacy NRT algorithm or all of its metadata and quality flags.
 
 The caller must select the input files. Include every file containing measurements for the desired window, including files that started before the window and files from the previous day when crossing midnight. The legacy client searched around the window and also checked adjacent days; the example below does not discover files, wait for arrivals, or schedule repeated runs. Choose an end time appropriate for data availability; the example uses the most recent whole UTC minute.
