@@ -4,6 +4,7 @@ from datetime import datetime
 
 import xarray as xr
 
+from lidar_wind_toolbox.domain.time import normalize_utc
 from lidar_wind_toolbox.stare.calculation import add_epsilon_uncertainty
 from lidar_wind_toolbox.stare.processing import lvl2_stare_epsilon, stare_output_to_xarray
 from lidar_wind_toolbox.stare.settings import StareRetrievalSettings
@@ -66,10 +67,13 @@ def retrieve_stare_epsilon(
 ) -> xr.Dataset:
     """Return an in-memory Level-2 stare product, using wind L2 as support.
 
-    Start and end select bin edges; omitted edges are inferred from the input.
-    Inputs and time bounds should use the same time convention. This function
-    does not open or write files, but lazy inputs may load data from their source.
-    The product contains no legacy config provenance.
+    Explicit bounds must be timezone-aware; omitted edges are inferred in UTC.
+    This function does not open or write files, but lazy inputs may load data
+    from their source. The product contains no legacy config provenance.
     """
+    if start is not None:
+        start = normalize_utc(start)
+    if end is not None:
+        end = normalize_utc(end)
     internal = _retrieve_stare_internal(stare, wind, settings=settings, start=start, end=end)
     return stare_output_to_xarray(internal)

@@ -3,7 +3,7 @@
 These tests use small, synthetic Level-2 grids; they are not scientific validation.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import matplotlib
@@ -284,7 +284,11 @@ def test_typed_stare_api_matches_legacy_processing(synthetic_stare_inputs, uncer
     )
     expected = process_stare_l2_from_ds(stare, wind, DATE, config).drop_vars("config")
     actual = retrieve_stare_epsilon(
-        stare, wind, settings=settings, start=DATE, end=DATE + timedelta(days=1)
+        stare,
+        wind,
+        settings=settings,
+        start=DATE.replace(tzinfo=UTC),
+        end=(DATE + timedelta(days=1)).replace(tzinfo=UTC),
     )
     xr.testing.assert_identical(actual, expected)
     assert np.isfinite(actual.epsilon.values[:2]).all()
@@ -376,7 +380,11 @@ def test_typed_stare_api_infers_daily_bounds(synthetic_stare_inputs):
     )
     inferred = retrieve_stare_epsilon(stare, wind, settings=settings)
     explicit = retrieve_stare_epsilon(
-        stare, wind, settings=settings, start=DATE, end=DATE + timedelta(days=1)
+        stare,
+        wind,
+        settings=settings,
+        start=DATE.replace(tzinfo=UTC),
+        end=(DATE + timedelta(days=1)).replace(tzinfo=UTC),
     )
     xr.testing.assert_identical(inferred, explicit)
 
@@ -415,3 +423,100 @@ def test_daily_stare_runner_works_without_client(tmp_path, synthetic_stare_input
             rtol=1e-5,
         )
         assert "config" in result
+
+
+@pytest.mark.parametrize("encoding", ["aware", "unix_seconds"])
+def test_typed_stare_normalizes_input_times_and_bounds(synthetic_stare_inputs, encoding):
+    from datetime import timedelta, timezone
+
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    settings = StareRetrievalSettings(
+        snr_limit=0, n_negatives=100, u_time_smooth=1, u_height_smooth=1, min_sigma2=0
+    )
+    start = datetime(2024, 7, 20, tzinfo=UTC)
+    end = start + timedelta(minutes=20)
+    expected = retrieve_stare_epsilon(stare, wind, settings=settings, start=start, end=end)
+
+    def change_time(dataset):
+        times = pd.DatetimeIndex(dataset.time.values).tz_localize("UTC")
+        values = (
+            times.tz_convert("Europe/Berlin")
+            if encoding == "aware"
+            else times.as_unit("ns").asi8 / 1e9
+        )
+        return dataset.assign_coords(time=values)
+
+    local_stare, local_wind = change_time(stare), change_time(wind)
+    original_stare, original_wind = local_stare.copy(deep=True), local_wind.copy(deep=True)
+    local = timezone(timedelta(hours=2))
+    actual = retrieve_stare_epsilon(
+        local_stare,
+        local_wind,
+        settings=settings,
+        start=start.astimezone(local),
+        end=end.astimezone(local),
+    )
+    xr.testing.assert_identical(actual, expected)
+    xr.testing.assert_identical(local_stare, original_stare)
+    xr.testing.assert_identical(local_wind, original_wind)
+
+
+def test_typed_stare_rejects_naive_and_nonexistent_bounds(synthetic_stare_inputs):
+    from zoneinfo import ZoneInfo
+
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    with pytest.raises(ValueError, match="timezone-aware"):
+        retrieve_stare_epsilon(stare, wind, settings=StareRetrievalSettings(), start=DATE)
+    with pytest.raises(ValueError, match="nonexistent local time"):
+        retrieve_stare_epsilon(
+            stare,
+            wind,
+            settings=StareRetrievalSettings(),
+            start=datetime(2024, 3, 31, 1, 30, tzinfo=ZoneInfo("Europe/London")),
+        )
+
+
+def test_stare_daily_paths_and_window_use_the_same_utc_day(tmp_path):
+    from datetime import timedelta, timezone
+
+    from lidar_wind_toolbox.stare.processing import _get_daily_timerange
+    from lidar_wind_toolbox.stare.quicklooks import build_stare_ql_filename
+
+    local_day = datetime(2024, 7, 21, 0, 30, tzinfo=timezone(timedelta(hours=2)))
+    config = {
+        "NC_STARE_L1_PATH": str(tmp_path / "l1"),
+        "NC_STARE_L1_BASENAME": "stare_",
+        "NC_WIND_L2_PATH": str(tmp_path / "wind"),
+        "NC_WIND_L2_BASENAME": "wind_",
+        "NC_STARE_L2_PATH": str(tmp_path / "l2"),
+        "NC_STARE_L2_BASENAME": "l2_",
+        "NC_STARE_L2_QL_PATH": str(tmp_path / "ql"),
+        "NC_STARE_L2_QL_BASENAME": "ql_",
+    }
+    assert build_stare_l1_filename(config, local_day).endswith("2024/202407/stare_20240720.nc")
+    assert build_wind_l2_filename(config, local_day).endswith("2024/202407/wind_20240720.nc")
+    assert build_stare_l2_filename(config, local_day, create_dir=False).endswith(
+        "2024/202407/l2_20240720.nc"
+    )
+    assert build_stare_ql_filename(config, local_day, "epsilon").endswith(
+        "2024/202407/ql_epsilon_20240720.png"
+    )
+    assert _get_daily_timerange(local_day) == (
+        pd.Timestamp("2024-07-20"),
+        pd.Timestamp("2024-07-21"),
+    )
+
+
+def test_typed_stare_rejects_input_without_valid_times(synthetic_stare_inputs):
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    missing = np.full(stare.sizes["time"], np.datetime64("NaT"), dtype="datetime64[ns]")
+    with pytest.raises(ValueError, match="at least one valid timestamp"):
+        retrieve_stare_epsilon(
+            stare.assign_coords(time=missing), wind, settings=StareRetrievalSettings()
+        )

@@ -7,6 +7,8 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from lidar_wind_toolbox.domain.models.time_values import normalize_time_values
+from lidar_wind_toolbox.domain.time import normalize_utc
 from lidar_wind_toolbox.stare.calculation import (
     _ensure_height_dim,
     _replace_time_bins_with_midpoints,
@@ -50,7 +52,7 @@ def _parse_fit_lags(confDict, key="STARE_FIT_LAGS", default="1,3"):
 
 
 def _get_daily_timerange(date_chosen):
-    start = pd.Timestamp(date_chosen).floor("D")
+    start = _normalize_bound(date_chosen).floor("D")
     end = start + pd.Timedelta(days=1)
     return start, end
 
@@ -61,8 +63,8 @@ def _get_daily_timerange(date_chosen):
 
 
 def _dated_subdir(base_path: str, date_chosen: dt.datetime, *, create_dir=True) -> str:
-    year = pd.Timestamp(date_chosen).strftime("%Y")
-    yearmonth = pd.Timestamp(date_chosen).strftime("%Y%m")
+    year = _normalize_bound(date_chosen).strftime("%Y")
+    yearmonth = _normalize_bound(date_chosen).strftime("%Y%m")
     outdir = os.path.join(base_path, year, yearmonth)
     if create_dir:
         os.makedirs(outdir, exist_ok=True)
@@ -98,7 +100,7 @@ def build_stare_l2_filename(confDict, date_chosen, *, create_dir=True):
         basename = _infer_instrument_prefix(confDict) + "_l2_stare_"
 
     outdir = _dated_subdir(out_base, date_chosen, create_dir=create_dir)
-    fname = f"{basename}{pd.Timestamp(date_chosen).strftime('%Y%m%d')}.nc"
+    fname = f"{basename}{_normalize_bound(date_chosen).strftime('%Y%m%d')}.nc"
     return os.path.join(outdir, fname)
 
 
@@ -120,7 +122,7 @@ def build_stare_l1_filename(confDict, date_chosen):
         basename = _infer_instrument_prefix(confDict) + "_l1_stare_"
 
     indir = _dated_subdir(in_base, date_chosen, create_dir=False)
-    fname = f"{basename}{pd.Timestamp(date_chosen).strftime('%Y%m%d')}.nc"
+    fname = f"{basename}{_normalize_bound(date_chosen).strftime('%Y%m%d')}.nc"
     return os.path.join(indir, fname)
 
 
@@ -142,13 +144,34 @@ def build_wind_l2_filename(confDict, date_chosen):
         basename = _infer_instrument_prefix(confDict) + "_l2_"
 
     indir = _dated_subdir(in_base, date_chosen, create_dir=False)
-    fname = f"{basename}{pd.Timestamp(date_chosen).strftime('%Y%m%d')}.nc"
+    fname = f"{basename}{_normalize_bound(date_chosen).strftime('%Y%m%d')}.nc"
     return os.path.join(indir, fname)
 
 
 # -----------------------------------------------------------------------------
 # Core retrieval orchestration
 # -----------------------------------------------------------------------------
+
+
+def _normalize_dataset_time(dataset, name):
+    coord = dataset[name]
+    if coord.dims != (name,):
+        raise ValueError(f"{name} must be a one-dimensional time coordinate")
+    values = normalize_time_values(np.asarray(coord.data))
+    valid = ~np.isnat(values)
+    if not valid.any():
+        raise ValueError(f"{name} must contain at least one valid timestamp")
+    normalized = dataset.assign_coords({name: (name, values)})
+    return normalized.isel({name: np.flatnonzero(valid)})
+
+
+def _normalize_bound(value):
+    if value is None:
+        return None
+    stamp = pd.Timestamp(value)
+    if stamp.tzinfo is not None and stamp.utcoffset() is not None:
+        return pd.Timestamp(normalize_utc(stamp)).tz_localize(None)
+    return stamp
 
 
 def lvl2_stare_epsilon(
@@ -184,7 +207,11 @@ def lvl2_stare_epsilon(
 
     Returns an internal dataset with diagnostics.
     """
+    ds_stare = _normalize_dataset_time(ds_stare, time_name)
+    ds_wind = _normalize_dataset_time(ds_wind, "time")
     t = pd.to_datetime(ds_stare[time_name].values)
+    date_start = _normalize_bound(date_start)
+    date_end = _normalize_bound(date_end)
     if date_start is None:
         date_start = pd.Timestamp(t.min()).floor("D")
     if date_end is None:

@@ -12,6 +12,8 @@ import xarray as xr
 from matplotlib import cm
 from matplotlib.ticker import MultipleLocator
 
+from lidar_wind_toolbox.stare.processing import _normalize_bound
+
 
 def _parse_str(confDict, key, default):
     return str(confDict.get(key, default))
@@ -22,8 +24,8 @@ def _parse_float(confDict, key, default):
 
 
 def _dated_subdir(base_path: str, date_chosen: dt.datetime) -> str:
-    year = pd.Timestamp(date_chosen).strftime("%Y")
-    yearmonth = pd.Timestamp(date_chosen).strftime("%Y%m")
+    year = _normalize_bound(date_chosen).strftime("%Y")
+    yearmonth = _normalize_bound(date_chosen).strftime("%Y%m")
     outdir = os.path.join(base_path, year, yearmonth)
     os.makedirs(outdir, exist_ok=True)
     return outdir
@@ -49,7 +51,7 @@ def build_stare_ql_filename(confDict, date_chosen, field_name):
         field_suffix = f"{field_name}_"
 
     outdir = _dated_subdir(out_base, date_chosen)
-    fname = f"{basename}{field_suffix}{pd.Timestamp(date_chosen).strftime('%Y%m%d')}.png"
+    fname = f"{basename}{field_suffix}{_normalize_bound(date_chosen).strftime('%Y%m%d')}.png"
     return os.path.join(outdir, fname)
 
 
@@ -99,7 +101,7 @@ def _setup_dltoolbox_axes_style(ax):
 
 
 def _setup_dltoolbox_time_axis(ax, date_chosen, time_delta):
-    d0 = date_chosen.date()
+    d0 = _normalize_bound(date_chosen).date()
     d = dt.datetime(d0.year, d0.month, d0.day) - dt.timedelta(hours=time_delta)
     dp1 = (
         dt.datetime(d0.year, d0.month, d0.day)
@@ -481,7 +483,7 @@ def _plot_stare_single_panel(
 #         cbar_label="log10(epsilon [m$^2$ s$^{-3}$])",
 #     )
 
-#     fig.suptitle(f"Stare quicklook: epsilon {pd.Timestamp(date_chosen).strftime('%Y-%m-%d')}")
+#     fig.suptitle(f"Stare quicklook: epsilon {_normalize_bound(date_chosen).strftime('%Y-%m-%d')}")
 
 #     outfile = None
 #     if savefig:
@@ -558,7 +560,7 @@ def quicklook_stare_epsilon(ds, date_chosen, confDict, savefig=True):
 #         cbar_label="log10(var [m$^2$ s$^{-2}$])",
 #     )
 
-#     fig.suptitle(f"Stare quicklook: atmospheric variance {pd.Timestamp(date_chosen).strftime('%Y-%m-%d')}")
+#     fig.suptitle(f"Stare quicklook: atmospheric variance {_normalize_bound(date_chosen).strftime('%Y-%m-%d')}")
 
 #     outfile = None
 #     if savefig:
