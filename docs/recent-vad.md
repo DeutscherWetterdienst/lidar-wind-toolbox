@@ -77,6 +77,6 @@ level1, level2 = process_vad_files(
 write_dataset(level2, Path(f"recent-wind-{end:%Y%m%dT%H%MZ}.nc"))
 ```
 
-The Level-2 retrieval uses the interval `[start, end)` and timestamps the resulting bin at `end`. The Level-1 preparation also retains up to one averaging interval before `start`; the retrieval itself uses the requested window. `process_vad_files` currently updates `context.window` to the supplied bounds, so use a fresh context if it is shared elsewhere. The writer replaces an existing file with the same name.
+The Level-2 retrieval uses the interval `[start, end)` and timestamps the resulting bin at `end`. The Level-1 preparation also retains up to one averaging interval before `start`; the retrieval itself uses the requested window. `process_vad_files` uses the supplied bounds without changing the caller's `context.window`. The writer replaces an existing file with the same name.
 
 The caller is responsible for selecting complete inputs, defining latency and retry behavior, scheduling and monitoring runs, and checking quality flags. UTC-offset conventions, previous-day input selection and numerical agreement with legacy NRT require separate validation before claiming operational equivalence. The example does not create the legacy intermediate Level-1 file; `level1` is available in memory if it is needed.

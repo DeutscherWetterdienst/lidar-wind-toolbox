@@ -534,3 +534,98 @@ def _legacy_reader_reference_config(
         "NC_WMO_ID": context.product.wmo_id or "N/A",
         "NC_PI_ID": context.product.principal_investigator or "N/A",
     }
+
+
+def test_process_vad_files_normalizes_window_without_mutating_context(monkeypatch) -> None:
+    from datetime import timedelta, timezone
+
+    from lidar_wind_toolbox.processing import process_vad_files
+
+    context = make_context()
+    original_start, original_end = context.window.start, context.window.end
+    reader = make_reader_settings()
+    offset = timezone(timedelta(hours=2))
+    start = datetime(2026, 1, 1, 2, 0, tzinfo=offset)
+    end = datetime(2026, 1, 1, 2, 30, tzinfo=offset)
+    level1, level2 = xr.Dataset(), xr.Dataset()
+    captured = {}
+
+    def fake_read(files, *, context, reader_settings, data_from, data_to):
+        captured.update(context=context, data_from=data_from, data_to=data_to)
+        return level1
+
+    def fake_retrieve(dataset, run_context, skip_window_validation, reader_settings):
+        assert dataset is level1
+        assert run_context is captured["context"]
+        assert skip_window_validation
+        return level2
+
+    monkeypatch.setattr("lidar_wind_toolbox.processing.read_windcube_scan_files_bytes", fake_read)
+    monkeypatch.setattr("lidar_wind_toolbox.processing.retrieve_vad", fake_retrieve)
+    actual = process_vad_files(
+        [b"input"], context=context, reader_settings=reader, data_from=start, data_to=end
+    )
+    assert actual == (level1, level2)
+    assert context.window.start == original_start
+    assert context.window.end == original_end
+    assert captured["context"] is not context
+    assert captured["data_from"] == datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    assert captured["data_to"] == datetime(2026, 1, 1, 0, 30, tzinfo=UTC)
+    assert captured["context"].window.start == captured["data_from"]
+    assert captured["context"].window.end == captured["data_to"]
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        (datetime(2026, 1, 1), datetime(2026, 1, 1, 0, 30)),
+        (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)),
+        (datetime(2026, 1, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)),
+        (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, 0, 30, 1, tzinfo=UTC)),
+    ],
+)
+def test_process_vad_files_rejects_invalid_window_before_reading(monkeypatch, start, end) -> None:
+    from lidar_wind_toolbox.processing import process_vad_files
+
+    context = make_context()
+    original_start, original_end = context.window.start, context.window.end
+
+    def fail_if_read(*args, **kwargs):
+        pytest.fail("invalid windows must be rejected before reading data")
+
+    monkeypatch.setattr(
+        "lidar_wind_toolbox.processing.read_windcube_scan_files_bytes", fail_if_read
+    )
+    with pytest.raises(ValueError):
+        process_vad_files(
+            [b"input"],
+            context=context,
+            reader_settings=make_reader_settings(),
+            data_from=start,
+            data_to=end,
+        )
+    assert context.window.start == original_start
+    assert context.window.end == original_end
+
+
+def test_level1_lookback_uses_elapsed_time_across_dst_fallback() -> None:
+    from dataclasses import replace
+    from zoneinfo import ZoneInfo
+
+    from lidar_wind_toolbox.processing import _finalize_level1
+
+    london = ZoneInfo("Europe/London")
+    start = datetime(2024, 10, 27, 1, 10, tzinfo=london, fold=1)
+    end = datetime(2024, 10, 27, 1, 20, tzinfo=london, fold=1)
+    context = replace(make_context(), window=ProcessingWindow(start, end))
+    sample_times = [
+        datetime(2024, 10, 27, 0, 39, tzinfo=UTC),
+        datetime(2024, 10, 27, 0, 40, tzinfo=UTC),
+        datetime(2024, 10, 27, 1, 20, tzinfo=UTC),
+        datetime(2024, 10, 27, 1, 21, tzinfo=UTC),
+    ]
+    dataset = xr.Dataset(coords={"time": [value.timestamp() for value in sample_times]})
+
+    result = _finalize_level1(dataset, context, make_reader_settings(), start, end)
+
+    np.testing.assert_array_equal(result.time.values, [v.timestamp() for v in sample_times[1:3]])

@@ -1,5 +1,5 @@
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 
@@ -14,6 +14,7 @@ from lidar_wind_toolbox.hpl_files import hpl_files
 from lidar_wind_toolbox.metadata import add_global_metadata
 from lidar_wind_toolbox.models import (
     ProcessingContext,
+    ProcessingWindow,
     WindCubeLevel1ReaderSettings,
     WindRetrievalSettings,
 )
@@ -22,6 +23,7 @@ from lidar_wind_toolbox.retrieval.xarray_adapter import (
     wind_result_to_xarray,
     windcube_scan,
 )
+from lidar_wind_toolbox.time_windows import normalize_utc
 
 
 def _retrieval_parameters_from_settings(settings: WindRetrievalSettings) -> RetrievalParameters:
@@ -89,10 +91,11 @@ def read_windcube_scan_files_bytes(
     if not files:
         raise ValueError("files must not be empty")
 
+    window = ProcessingWindow(data_from, data_to)
     if context.instrument.system == "windcube":
-        return _combine_windcube_level1(files, context, reader_settings, data_from, data_to)
+        return _combine_windcube_level1(files, context, reader_settings, window.start, window.end)
 
-    return _combine_halo_level1(files, context, reader_settings, data_from, data_to)
+    return _combine_halo_level1(files, context, reader_settings, window.start, window.end)
 
 
 def _combine_windcube_level1(
@@ -157,20 +160,17 @@ def _finalize_level1(
 ) -> xr.Dataset:
 
     if data_from is not None and data_to is not None:
-        start = data_from - timedelta(minutes=context.retrieval.averaging_minutes)
-        end = data_to
+        start = normalize_utc(data_from) - timedelta(minutes=context.retrieval.averaging_minutes)
+        end = normalize_utc(data_to)
+    elif data_from is not None or data_to is not None:
+        raise ValueError("data_from and data_to must be provided together")
     else:
         start = context.window.start.astimezone(UTC).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
         end = start + timedelta(days=1)
 
-    def timestamp(value: datetime) -> float:
-        if value.tzinfo is None:
-            value = value.replace(tzinfo=UTC)
-        return value.timestamp()
-
-    ds = ds.isel(time=np.where((ds.time >= timestamp(start)) & (ds.time <= timestamp(end)))[0])
+    ds = ds.isel(time=np.where((ds.time >= start.timestamp()) & (ds.time <= end.timestamp()))[0])
     ds = add_global_metadata(ds, context)
     ds.attrs["conventions"] = context.product.conventions
     ds.attrs["history"] = (
@@ -232,17 +232,19 @@ def process_vad_files(
 ) -> tuple[xr.Dataset, xr.Dataset]:
     """Read Halo or WindCube file contents and retrieve their Level-2 VAD product."""
 
-    context.window.start = data_from
-    context.window.end = data_to
+    window = ProcessingWindow(data_from, data_to)
+    if (window.end - window.start).total_seconds() % (context.retrieval.averaging_minutes * 60):
+        raise ValueError("processing window must be divisible by averaging_minutes")
+    run_context = replace(context, window=window)
 
     level1 = read_windcube_scan_files_bytes(
         files,
-        context=context,
+        context=run_context,
         reader_settings=reader_settings,
-        data_from=data_from,
-        data_to=data_to,
+        data_from=window.start,
+        data_to=window.end,
     )
-    level2 = retrieve_vad(level1, context, True, reader_settings)
+    level2 = retrieve_vad(level1, run_context, True, reader_settings)
     return level1, level2
 
 
