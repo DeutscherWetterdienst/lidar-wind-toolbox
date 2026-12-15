@@ -19,15 +19,28 @@ import xarray as xr
 from lidar_wind_toolbox.command_line import main
 from lidar_wind_toolbox.config import config
 from lidar_wind_toolbox.hpl2netCDF_client import hpl2netCDFClient
-from lidar_wind_toolbox.stare_proc import (
+from lidar_wind_toolbox.stare.processing import (
     build_stare_l1_filename,
     build_stare_l2_filename,
     build_wind_l2_filename,
 )
-from lidar_wind_toolbox.stare_ql import write_stare_l2_quicklooks
+from lidar_wind_toolbox.stare.quicklooks import write_stare_l2_quicklooks
 
 DATE = datetime(2024, 7, 20)
 EXAMPLE_CONF = Path(__file__).resolve().parents[1] / "examples" / "stare_awi_288.conf"
+
+
+def test_stare_legacy_imports_remain_compatible():
+    import importlib
+
+    for old, new in (
+        ("stare_calc", "calculation"),
+        ("stare_proc", "processing"),
+        ("stare_ql", "quicklooks"),
+    ):
+        assert importlib.import_module(f"lidar_wind_toolbox.{old}") is importlib.import_module(
+            f"lidar_wind_toolbox.stare.{new}"
+        )
 
 
 def test_example_config_is_parseable_and_uses_awi_288():
@@ -147,7 +160,7 @@ def test_cli_requires_explicit_configuration():
 
 
 def test_quicklook_prefix_fallback_preserves_legacy_naming(tmp_path):
-    from lidar_wind_toolbox.stare_ql import build_stare_ql_filename
+    from lidar_wind_toolbox.stare.quicklooks import build_stare_ql_filename
 
     cfg = {
         "NC_STARE_L2_QL_PATH": str(tmp_path / "ql"),
@@ -164,7 +177,7 @@ def test_wind_smoothing_provenance_flags_and_uncertainty():
     import pandas as pd
     import xarray as xr
 
-    from lidar_wind_toolbox.stare_calc import (
+    from lidar_wind_toolbox.stare.calculation import (
         build_u_for_epsilon_xr,
         estimate_u_uncertainty_from_fill_flag,
     )
@@ -196,7 +209,7 @@ def test_wind_no_smoothing_retains_original_flag():
     import pandas as pd
     import xarray as xr
 
-    from lidar_wind_toolbox.stare_calc import build_u_for_epsilon_xr
+    from lidar_wind_toolbox.stare.calculation import build_u_for_epsilon_xr
 
     winds = xr.DataArray(
         np.array([[4.0, np.nan], [5.0, np.nan]]),
@@ -220,7 +233,7 @@ def test_wind_no_smoothing_retains_original_flag():
 
 def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path):
     """Preserve the experimental numerical result across structural changes."""
-    from lidar_wind_toolbox.stare_proc import lvl2_stare_epsilon, stare_output_to_xarray
+    from lidar_wind_toolbox.stare.processing import lvl2_stare_epsilon, stare_output_to_xarray
 
     rng = np.random.default_rng(34)
     times = pd.date_range("2024-07-20", periods=201, freq="6s")
