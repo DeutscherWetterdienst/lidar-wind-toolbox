@@ -305,3 +305,38 @@ def test_legacy_stare_processing_produces_expected_values(synthetic_stare_inputs
     )
     assert "epsilon_uncertainty" in result
     assert "STARE_ADD_EPSILON_UNCERTAINTY=1" in result.config.item()
+
+
+@pytest.mark.parametrize("uncertainty", [False, True])
+def test_typed_stare_api_matches_legacy_processing(synthetic_stare_inputs, uncertainty):
+    from datetime import timedelta
+
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+    from lidar_wind_toolbox.stare.processing import process_stare_l2_from_ds
+
+    stare, wind = synthetic_stare_inputs
+    config = {
+        "STARE_AVG_MIN": "10",
+        "STARE_SNR_LIMIT": "0",
+        "STARE_N_NEGATIVES": "100",
+        "STARE_U_TIME_SMOOTH": "1",
+        "STARE_U_HEIGHT_SMOOTH": "1",
+        "STARE_MIN_SIGMA2": "0",
+        "STARE_ADD_EPSILON_UNCERTAINTY": str(int(uncertainty)),
+    }
+    settings = StareRetrievalSettings(
+        snr_limit=0,
+        n_negatives=100,
+        u_time_smooth=1,
+        u_height_smooth=1,
+        min_sigma2=0,
+        add_epsilon_uncertainty=uncertainty,
+    )
+    expected = process_stare_l2_from_ds(stare, wind, DATE, config).drop_vars("config")
+    actual = retrieve_stare_epsilon(
+        stare, wind, settings=settings, start=DATE, end=DATE + timedelta(days=1)
+    )
+    xr.testing.assert_identical(actual, expected)
+    assert np.isfinite(actual.epsilon.values[:2]).all()
+    assert ("epsilon_uncertainty" in actual) is uncertainty
+    assert "config" not in actual
