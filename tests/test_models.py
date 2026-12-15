@@ -25,6 +25,43 @@ def test_processing_window_rejects_reversed_interval() -> None:
         )
 
 
+def test_processing_window_normalizes_non_utc_times() -> None:
+    from datetime import timedelta
+
+    offset = timezone(timedelta(hours=2))
+    window = ProcessingWindow(
+        start=datetime(2024, 1, 1, tzinfo=offset),
+        end=datetime(2024, 1, 1, 0, 10, tzinfo=offset),
+    )
+    assert window.start == datetime(2023, 12, 31, 22, 0, tzinfo=timezone.utc)
+    assert window.end == datetime(2023, 12, 31, 22, 10, tzinfo=timezone.utc)
+    assert window.start.tzinfo is timezone.utc
+    assert window.end.tzinfo is timezone.utc
+
+
+def test_processing_window_handles_fall_back_as_elapsed_time() -> None:
+    from zoneinfo import ZoneInfo
+
+    london = ZoneInfo("Europe/London")
+    window = ProcessingWindow(
+        start=datetime(2024, 10, 27, 1, 30, tzinfo=london, fold=0),
+        end=datetime(2024, 10, 27, 1, 30, tzinfo=london, fold=1),
+    )
+    assert window.start == datetime(2024, 10, 27, 0, 30, tzinfo=timezone.utc)
+    assert window.end == datetime(2024, 10, 27, 1, 30, tzinfo=timezone.utc)
+
+
+def test_processing_window_rejects_reversed_fall_back_instants() -> None:
+    from zoneinfo import ZoneInfo
+
+    london = ZoneInfo("Europe/London")
+    with pytest.raises(ValueError, match="after start"):
+        ProcessingWindow(
+            start=datetime(2024, 10, 27, 1, 30, tzinfo=london, fold=1),
+            end=datetime(2024, 10, 27, 1, 30, tzinfo=london, fold=0),
+        )
+
+
 def test_retrieval_settings_require_three_directions() -> None:
     with pytest.raises(ValueError, match="at least 3"):
         WindRetrievalSettings(

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -9,16 +9,9 @@ from lidar_wind_toolbox.time_windows import (
 
 
 def test_normalize_utc_converts_timezone() -> None:
-    value = datetime(
-        2026,
-        9,
-        14,
-        14,
-        0,
-        tzinfo=UTC,
-    )
+    value = datetime(2026, 9, 14, 14, 0, tzinfo=timezone(timedelta(hours=2)))
 
-    assert normalize_utc(value) == value
+    assert normalize_utc(value) == datetime(2026, 9, 14, 12, 0, tzinfo=UTC)
 
 
 def test_normalize_utc_rejects_naive_datetime() -> None:
@@ -117,15 +110,13 @@ def test_build_processing_intervals_rejects_invalid_window(
 
 
 def test_build_processing_intervals_normalizes_non_utc_timezone() -> None:
-    from datetime import timezone
-
     start = datetime(
         2026,
         9,
         14,
         14,
         0,
-        tzinfo=timezone.utc,
+        tzinfo=timezone(timedelta(hours=2)),
     )
     end = start + timedelta(minutes=20)
 
@@ -135,4 +126,5 @@ def test_build_processing_intervals_normalizes_non_utc_timezone() -> None:
         averaging_minutes=10,
     )
 
+    assert result[0][0] == datetime(2026, 9, 14, 12, 0, tzinfo=UTC)
     assert result[0][0].tzinfo == UTC

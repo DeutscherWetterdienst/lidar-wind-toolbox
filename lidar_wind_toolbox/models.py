@@ -18,8 +18,12 @@ class ProcessingWindow:
             raise ValueError("ProcessingWindow.start must be timezone-aware")
         if self.end.tzinfo is None or self.end.utcoffset() is None:
             raise ValueError("ProcessingWindow.end must be timezone-aware")
-        if self.end <= self.start:
+        start = self.start.astimezone(timezone.utc)
+        end = self.end.astimezone(timezone.utc)
+        if end <= start:
             raise ValueError("ProcessingWindow.end must be after start")
+        self.start = start
+        self.end = end
 
     @classmethod
     def for_utc_day(cls, day: date) -> "ProcessingWindow":
