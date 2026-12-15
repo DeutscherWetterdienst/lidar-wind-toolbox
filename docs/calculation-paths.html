@@ -191,7 +191,7 @@
       <thead><tr><th>Aspect</th><th>Standard Halo VAD</th><th>WindCube DBS</th><th>Experimental wind</th><th>Vertical stare</th></tr></thead>
       <tbody>
         <tr><td>Input</td><td>Halo xarray fields such as <code>dv</code>, <code>azi</code>, <code>zenith</code>, and <code>intensity</code>.</td><td>WindCube fields such as <code>radial_wind_speed</code>, <code>azimuth</code>, and <code>cnr</code>.</td><td>Halo or WindCube input selected by the experimental adapter.</td><td>Vertical Doppler velocity and SNR/intensity, plus horizontal wind support.</td></tr>
-        <tr><td>Core operation</td><td colspan="3">Consensus beam selection, geometry matrix construction, least-squares fitting, and vector conversion in <code>retrieve_array</code>.</td><td>Autocovariance analysis and turbulence-statistics calculations in <code>stare.calculation.py</code>.</td></tr>
+        <tr><td>Core operation</td><td colspan="3">Consensus beam selection, geometry matrix construction, least-squares fitting, and vector conversion in <code>retrieve_array</code>.</td><td>Autocovariance analysis and turbulence-statistics calculations in <code>stare/calculation.py</code>.</td></tr>
         <tr><td>Main output</td><td colspan="3">u, v, w, wind speed, wind direction, uncertainties, fit diagnostics, and quality flags.</td><td>Epsilon, atmospheric/noise variance, vertical-velocity mean, wind support, sample counts, and quality flags.</td></tr>
         <tr><td>Main difference</td><td>Halo-specific normalization and standard velocity range.</td><td>WindCube-specific normalization and WindCube DBS velocity half-range.</td><td>Separate experimental compatibility boundary; same current array calculation.</td><td>No 3-D wind-vector fit; derives turbulence dissipation from vertical-stare fluctuations.</td></tr>
       </tbody>
@@ -202,7 +202,7 @@
   <details open><summary>Why Standard VAD, WindCube DBS, and Experimental Wind look similar</summary><p>All three wind columns eventually create a <code>LidarScan</code> and call <code>domain.calculation.retrieve_array</code>. The adapter determines how instrument fields become typed arrays; the method determines small calculation details such as velocity folding range; the shared core performs the beam consensus, geometry fit, uncertainty calculation, and result construction.</p></details>
   <details><summary>Why stare is not another wind-vector retrieval</summary><p>A vertical stare observes one fixed direction over time. It does not provide the multiple beam directions needed to solve u, v, and w by VAD/DBS geometry. Instead, it uses the time variability of vertical velocity together with horizontal wind support to estimate turbulence dissipation.</p></details>
 
-  <footer>Calculation-focused documentation for the current implementations in <code>domain/calculation/retrieval.py</code>, <code>retrieval/</code>, <code>stare.calculation.py</code>, and <code>stare.processing.py</code>.</footer>
+  <footer>Calculation-focused documentation for the current implementations in <code>domain/calculation/retrieval.py</code>, <code>retrieval/</code>, <code>stare/calculation.py</code>, and <code>stare/processing.py</code>.</footer>
 </main>
 </body>
 </html>

@@ -2,6 +2,8 @@
 
 This guide describes the current implementation in `lidar_wind_toolbox/stare/processing.py`, `calculation.py`, and `quicklooks.py`. It uses the provided [`stare_awi_288.conf`](../examples/stare_awi_288.conf) and the AWI S/N 288 L1 observations for **20 July 2024**. Retrievals are **experimental** and require independent scientific validation.
 
+See also [Stare code structure](stare-structure.md).
+
 ## 1. Inputs verified from the supplied AWI L1 file
 
 Original uploaded copy: `awi_rao_dlidST00_l1_any_v04_20240720(1).nc`.
