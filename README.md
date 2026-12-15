@@ -45,6 +45,9 @@ The date denotes a UTC day; `--level1-output` is optional. Use
 currently covers WindCube and Halo VAD; the legacy `wind-lidar-process` command
 still provides the other workflows, including stare.
 
+For recent measurements, see [processing a recent VAD window](docs/recent-vad.md)
+for a Python example and the differences from the legacy NRT workflow.
+
 ## Data Levels and Processing Stages
 
 The toolbox distinguishes between three stages of data representation:
