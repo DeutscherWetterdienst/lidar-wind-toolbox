@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 
 import numpy as np
+import pandas as pd
 import pytest
 import xarray as xr
 
@@ -11,11 +12,14 @@ from lidar_wind_toolbox.retrieval.xarray_adapter import halo_scan, windcube_scan
 
 
 @pytest.mark.parametrize("instrument", ["halo", "windcube"])
-@pytest.mark.parametrize("numeric_seconds", [False, True])
-def test_instrument_adapter_preserves_subsecond_utc_time(instrument, numeric_seconds) -> None:
+@pytest.mark.filterwarnings("error:no explicit representation of timezones:UserWarning")
+@pytest.mark.parametrize("time_encoding", ["datetime64", "unix_seconds", "aware_datetime"])
+def test_instrument_adapter_preserves_subsecond_utc_time(instrument, time_encoding) -> None:
     time = np.array(["2024-01-01T00:00:00.125", "2024-01-01T00:00:00.875"], dtype="datetime64[ms]")
-    if numeric_seconds:
+    if time_encoding == "unix_seconds":
         time = np.array([1704067200.125, 1704067200.875])
+    elif time_encoding == "aware_datetime":
+        time = pd.DatetimeIndex(["2024-01-01T02:00:00.125+02:00", "2024-01-01T02:00:00.875+02:00"])
     radial = np.array([[1.0], [2.0]])
     if instrument == "halo":
         dataset = xr.Dataset(
@@ -55,6 +59,19 @@ def test_instrument_adapter_preserves_subsecond_utc_time(instrument, numeric_sec
     np.testing.assert_array_equal(grid.sample_bin, [-1, 0])
     np.testing.assert_array_equal(grid.bounds, [[1704067200.5, 1704067800.5]])
     np.testing.assert_array_equal(grid.timestamps, [1704067800.5])
+
+
+def test_aware_object_times_preserve_nanoseconds_and_missing_values() -> None:
+    from lidar_wind_toolbox.domain.models.time_values import normalize_time_values
+
+    values = np.array(
+        [pd.Timestamp("2024-01-01T02:00:00.125000001+02:00"), pd.NaT, None], dtype=object
+    )
+    actual = normalize_time_values(values)
+    np.testing.assert_array_equal(
+        actual,
+        np.array(["2024-01-01T00:00:00.125000001", "NaT", "NaT"], dtype="datetime64[ns]"),
+    )
 
 
 def test_local_bounds_and_fractional_seconds_survive_netcdf_output(tmp_path) -> None:
