@@ -123,6 +123,37 @@ def test_dst_fallback_uses_elapsed_utc_time() -> None:
     )
 
 
+def test_dst_spring_forward_uses_elapsed_utc_time() -> None:
+    from zoneinfo import ZoneInfo
+
+    london = ZoneInfo("Europe/London")
+    start = datetime(2024, 3, 31, 0, 30, tzinfo=london)
+    end = datetime(2024, 3, 31, 2, 30, tzinfo=london)
+    samples = np.array(["2024-03-31T00:30", "2024-03-31T01:15"], dtype="datetime64[s]")
+    grid = build_time_grid(samples, start, end, 30)
+
+    np.testing.assert_array_equal(grid.sample_bin, [0, 1])
+    np.testing.assert_array_equal(
+        grid.edges.astype("datetime64[s]"),
+        np.array(
+            ["2024-03-31T00:30", "2024-03-31T01:00", "2024-03-31T01:30"], dtype="datetime64[s]"
+        ),
+    )
+
+
+def test_time_grid_rejects_nonexistent_local_time() -> None:
+    from zoneinfo import ZoneInfo
+
+    london = ZoneInfo("Europe/London")
+    with pytest.raises(ValueError, match="nonexistent local time"):
+        build_time_grid(
+            np.array([], dtype="datetime64[s]"),
+            datetime(2024, 3, 31, 1, 30, tzinfo=london),
+            datetime(2024, 3, 31, 3, 0, tzinfo=london),
+            30,
+        )
+
+
 def test_aware_bounds_cannot_also_apply_legacy_offset() -> None:
     from datetime import timezone
 

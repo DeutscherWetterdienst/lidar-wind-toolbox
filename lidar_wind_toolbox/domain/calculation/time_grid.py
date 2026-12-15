@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import numpy as np
 
 from lidar_wind_toolbox.domain.models import TimeGrid
 from lidar_wind_toolbox.domain.models.time_values import normalize_time_values
+from lidar_wind_toolbox.domain.time import normalize_utc
 
 
 def build_time_grid(
@@ -31,8 +32,8 @@ def build_time_grid(
         raise ValueError("averaging_minutes must be positive")
 
     if start_aware:
-        start = start_datetime.astimezone(timezone.utc).replace(tzinfo=None)
-        end = end_datetime.astimezone(timezone.utc).replace(tzinfo=None)
+        start = normalize_utc(start_datetime).replace(tzinfo=None)
+        end = normalize_utc(end_datetime).replace(tzinfo=None)
     else:
         start = start_datetime - timedelta(hours=offset)
         end = end_datetime - timedelta(hours=offset)

@@ -62,6 +62,17 @@ def test_processing_window_rejects_reversed_fall_back_instants() -> None:
         )
 
 
+def test_processing_window_rejects_nonexistent_local_time() -> None:
+    from zoneinfo import ZoneInfo
+
+    london = ZoneInfo("Europe/London")
+    with pytest.raises(ValueError, match="nonexistent local time"):
+        ProcessingWindow(
+            start=datetime(2024, 3, 31, 1, 30, tzinfo=london),
+            end=datetime(2024, 3, 31, 3, 0, tzinfo=london),
+        )
+
+
 def test_retrieval_settings_require_three_directions() -> None:
     with pytest.raises(ValueError, match="at least 3"):
         WindRetrievalSettings(

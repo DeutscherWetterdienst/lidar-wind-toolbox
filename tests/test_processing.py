@@ -629,3 +629,20 @@ def test_level1_lookback_uses_elapsed_time_across_dst_fallback() -> None:
     result = _finalize_level1(dataset, context, make_reader_settings(), start, end)
 
     np.testing.assert_array_equal(result.time.values, [v.timestamp() for v in sample_times[1:3]])
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        (datetime(2026, 1, 1), datetime(2026, 1, 2, tzinfo=UTC)),
+        (datetime(2026, 1, 2, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)),
+    ],
+)
+def test_retrieve_vad_rejects_mutated_invalid_context_window(start, end) -> None:
+    from lidar_wind_toolbox.processing import retrieve_vad
+
+    context = make_context()
+    context.window.start = start
+    context.window.end = end
+    with pytest.raises(ValueError):
+        retrieve_vad(xr.Dataset(), context, skip_window_validation=True)

@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal, Optional
 
+from lidar_wind_toolbox.domain.time import normalize_utc
+
 InstrumentSystem = Literal["windcube", "halo"]
 ScanType = Literal["dbs", "vad", "fixed_vad", "stare", "rhi", "ppi", "vad_TP"]
 
@@ -18,8 +20,8 @@ class ProcessingWindow:
             raise ValueError("ProcessingWindow.start must be timezone-aware")
         if self.end.tzinfo is None or self.end.utcoffset() is None:
             raise ValueError("ProcessingWindow.end must be timezone-aware")
-        start = self.start.astimezone(timezone.utc)
-        end = self.end.astimezone(timezone.utc)
+        start = normalize_utc(self.start)
+        end = normalize_utc(self.end)
         if end <= start:
             raise ValueError("ProcessingWindow.end must be after start")
         self.start = start

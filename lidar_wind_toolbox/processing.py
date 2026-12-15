@@ -165,9 +165,8 @@ def _finalize_level1(
     elif data_from is not None or data_to is not None:
         raise ValueError("data_from and data_to must be provided together")
     else:
-        start = context.window.start.astimezone(UTC).replace(
-            hour=0, minute=0, second=0, microsecond=0
-        )
+        window = ProcessingWindow(context.window.start, context.window.end)
+        start = window.start.replace(hour=0, minute=0, second=0, microsecond=0)
         end = start + timedelta(days=1)
 
     ds = ds.isel(time=np.where((ds.time >= start.timestamp()) & (ds.time <= end.timestamp()))[0])
@@ -284,13 +283,14 @@ def retrieve_vad(
             f"retrieve_windcube_vad requires scan_type='vad', got {context.scan_type!r}"
         )
 
+    window = ProcessingWindow(context.window.start, context.window.end)
     if not skip_window_validation:
-        _validate_daily_window(context)
+        _validate_daily_window(window)
     # Todo: make validation etc depending on instrument type or so
     # validate_normalized_windcube_level1(dataset)
 
-    processing_start = context.window.start.astimezone(UTC).replace(tzinfo=None)
-    processing_end = context.window.end.astimezone(UTC).replace(tzinfo=None)
+    processing_start = window.start.replace(tzinfo=None)
+    processing_end = window.end.replace(tzinfo=None)
 
     # Legacy code mutates its input dataset. Preserve the caller's dataset.
     retrieval_input = dataset.copy(deep=True)
@@ -354,9 +354,9 @@ def retrieve_vad(
     return result
 
 
-def _validate_daily_window(context: ProcessingContext) -> None:
-    start = context.window.start.astimezone(UTC)
-    end = context.window.end.astimezone(UTC)
+def _validate_daily_window(window: ProcessingWindow) -> None:
+    start = window.start
+    end = window.end
 
     if start.time() != time.min:
         raise ValueError("WindCube VAD daily retrieval requires a window starting at 00:00 UTC")

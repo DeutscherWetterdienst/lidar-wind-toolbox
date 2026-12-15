@@ -19,6 +19,14 @@ def test_normalize_utc_rejects_naive_datetime() -> None:
         normalize_utc(datetime(2026, 9, 14, 12, 0))
 
 
+def test_normalize_utc_rejects_nonexistent_local_time() -> None:
+    from zoneinfo import ZoneInfo
+
+    nonexistent = datetime(2024, 3, 31, 1, 30, tzinfo=ZoneInfo("Europe/London"))
+    with pytest.raises(ValueError, match="nonexistent local time"):
+        normalize_utc(nonexistent)
+
+
 def test_build_processing_intervals_for_thirty_minutes() -> None:
     start = datetime(2026, 9, 14, 12, 0, tzinfo=UTC)
     end = datetime(2026, 9, 14, 12, 30, tzinfo=UTC)

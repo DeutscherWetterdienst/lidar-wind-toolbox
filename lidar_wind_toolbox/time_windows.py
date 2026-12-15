@@ -1,15 +1,8 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
-
-def normalize_utc(value: datetime) -> datetime:
-    """Return a timezone-aware UTC datetime."""
-
-    if value.tzinfo is None or value.utcoffset() is None:
-        raise ValueError("datetime must be timezone-aware")
-
-    return value.astimezone(UTC)
+from lidar_wind_toolbox.domain.time import normalize_utc as normalize_utc
 
 
 def build_processing_intervals(
