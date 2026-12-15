@@ -22,4 +22,8 @@ The modern `retrieve_array` is a multi-beam wind-vector fit, not an epsilon algo
 - `calc_sigma_units` and `mdiff` in `calculation.py` have no active caller elsewhere in this repository; both are publicly named and may be imported externally. Keep them until their intended use is confirmed.
 - Existing tests cover CLI dispatch, quicklooks, wind-fill flags and a synthetic epsilon/NetCDF regression. They do not establish scientific accuracy; reference observations and assumptions still need review.
 
-A low-cost next step, if stare is retained, is a typed settings object and an in-memory API around `lvl2_stare_epsilon`, leaving legacy config parsing at the boundary. Migrate the daily runner only if that workflow is needed. Stare should not block wind-domain or CLI work.
+The in-memory `retrieve_stare_epsilon` API accepts `StareRetrievalSettings` and
+returns the Level-2 dataset without legacy config provenance. The legacy daily
+runner parses its config at the boundary and calls the same calculation. Migrate
+the daily runner only if that workflow is needed. Stare should not block
+wind-domain or CLI work.

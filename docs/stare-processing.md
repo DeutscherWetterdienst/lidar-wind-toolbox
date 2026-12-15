@@ -4,6 +4,35 @@ This guide describes the current implementation in `lidar_wind_toolbox/stare/pro
 
 See also [Stare code structure](stare-structure.md).
 
+## Typed in-memory API
+
+The experimental calculation can be called without a config file or file I/O:
+
+```python
+from datetime import datetime
+
+from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+settings = StareRetrievalSettings(
+    averaging_minutes=30,
+    wind_support_elevation_deg=60.0,
+    add_epsilon_uncertainty=True,
+)
+level2 = retrieve_stare_epsilon(
+    stare_l1,  # xarray Dataset with dv and intensity
+    wind_l2,   # xarray Dataset with wspeed
+    settings=settings,
+    start=datetime(2024, 7, 20),
+    end=datetime(2024, 7, 21),
+)
+```
+
+`start` and `end` specify the bin edges; if omitted, they are inferred from
+the stare timestamps. Use time bounds and datasets with the same time
+convention. `fit_lags=(1, 3)` includes both endpoints. The returned Level-2
+dataset has no legacy `config` variable; file writing remains the caller's
+responsibility. The legacy config-based command continues to work as before.
+
 ## 1. Inputs verified from the supplied AWI L1 file
 
 Original uploaded copy: `awi_rao_dlidST00_l1_any_v04_20240720(1).nc`.

@@ -409,3 +409,23 @@ def test_legacy_stare_settings_are_parsed_at_boundary(monkeypatch):
     )
     assert captured["start"] == pd.Timestamp("2024-07-20")
     assert captured["end"] == pd.Timestamp("2024-07-21")
+    config.update(STARE_AVG_MIN="30", WIND_SUPPORT_ELEVATION_DEG="60")
+    process_stare_l2_from_ds(xr.Dataset(), xr.Dataset(), DATE, config)
+    assert captured["settings"].averaging_minutes == 30
+    assert captured["settings"].wind_support_elevation_deg == 60
+
+
+def test_typed_stare_api_infers_daily_bounds(synthetic_stare_inputs):
+    from datetime import timedelta
+
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    settings = StareRetrievalSettings(
+        snr_limit=0, n_negatives=100, u_time_smooth=1, u_height_smooth=1, min_sigma2=0
+    )
+    inferred = retrieve_stare_epsilon(stare, wind, settings=settings)
+    explicit = retrieve_stare_epsilon(
+        stare, wind, settings=settings, start=DATE, end=DATE + timedelta(days=1)
+    )
+    xr.testing.assert_identical(inferred, explicit)
