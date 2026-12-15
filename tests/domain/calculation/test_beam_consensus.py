@@ -1,11 +1,13 @@
 """Small scan examples for direction grouping and consensus selection."""
 
 from dataclasses import replace
+from datetime import datetime
 
 import numpy as np
 import pytest
 
 from lidar_wind_toolbox.domain.calculation.consensus import beam_consensus
+from lidar_wind_toolbox.domain.calculation.retrieval import retrieve_array
 from lidar_wind_toolbox.domain.models import LidarScan, RetrievalMethod, RetrievalParameters
 
 
@@ -97,3 +99,22 @@ def test_insufficient_horizontal_directions_produce_no_beams() -> None:
 
     assert result.beams.shape == (0, 1)
     assert result.beam_azimuth.size == 0
+
+
+@pytest.mark.parametrize("method", [RetrievalMethod.STANDARD_VAD, RetrievalMethod.WINDCUBE_DBS])
+def test_retrieve_array_recovers_known_wind_and_marks_empty_bin(method: RetrievalMethod) -> None:
+    scan = make_scan()
+    # At 60° elevation the horizontal projection is 1/2: for wind (4, 6, 0),
+    # north/east/south/west rays measure (3, 2, -3, -2); the vertical ray is 0.
+    scan.radial_velocity[:, 0] = np.repeat([3.0, 2.0, -3.0, -2.0, 0.0], 3)
+    params = replace(make_parameters(), azimuth_offset_degree=0)
+
+    result = retrieve_array(scan, params, datetime(1970, 1, 1), datetime(1970, 1, 1, 0, 20), method)
+
+    np.testing.assert_allclose(result.wind[0, 0], [4.0, 6.0, 0.0], atol=1e-6)
+    assert result.speed[0, 0] == pytest.approx(np.sqrt(52))
+    assert result.radial_velocity_count[0, 0] == 5
+    assert result.quality[0, 0]
+    assert np.isnan(result.wind[1, 0]).all()
+    assert not result.quality[1, 0]
+    assert result.binary_direction[1, 0] == -999
