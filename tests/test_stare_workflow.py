@@ -1,12 +1,10 @@
-"""Regression checks for the experimental stare CLI and quicklooks.
+"""Regression checks for experimental stare processing and quicklooks.
 
 These tests use small, synthetic Level-2 grids; they are not scientific validation.
 """
 
-import sys
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
 
 import matplotlib
 
@@ -16,9 +14,7 @@ import pandas as pd
 import pytest
 import xarray as xr
 
-from lidar_wind_toolbox.command_line import main
 from lidar_wind_toolbox.config import config
-from lidar_wind_toolbox.hpl2netCDF_client import hpl2netCDFClient
 from lidar_wind_toolbox.stare.processing import (
     build_stare_l1_filename,
     build_stare_l2_filename,
@@ -106,57 +102,11 @@ def test_stare_quicklooks_use_configured_basename(tmp_path, synthetic_stare_l2):
         assert filename.endswith("20240720.png")
 
 
-def test_stareql_missing_l2_does_not_create_output_dir(tmp_path):
-    cfg = tmp_path / "config.conf"
-    cfg.write_text(f"NC_STARE_L2_PATH = {tmp_path / 'output'}\nNC_STARE_L2_BASENAME = stare_\n")
-    client = hpl2netCDFClient(str(cfg), "starewql", DATE)
-    with pytest.raises(FileNotFoundError, match="Missing stare L2"):
-        client.stareql()
+def test_quicklooks_missing_l2_does_not_create_output_dir(tmp_path):
+    cfg = {"NC_STARE_L2_QL_PATH": str(tmp_path / "output")}
+    with pytest.raises(FileNotFoundError):
+        write_stare_l2_quicklooks(tmp_path / "missing.nc", DATE, cfg)
     assert not (tmp_path / "output").exists()
-
-
-def test_stareql_reuses_existing_l2(tmp_path, synthetic_stare_l2):
-    cfg = tmp_path / "config.conf"
-    root = tmp_path / "l2"
-    expected = root / "2024" / "202407" / "stare_20240720.nc"
-    expected.parent.mkdir(parents=True)
-    expected.write_bytes(synthetic_stare_l2.read_bytes())
-    cfg.write_text(
-        f"NC_STARE_L2_PATH = {root}\nNC_STARE_L2_BASENAME = stare_\n"
-        f"NC_STARE_L2_QL_PATH = {tmp_path / 'ql'}\n"
-        "NC_STARE_L2_QL_BASENAME = trial_\n"
-    )
-    client = hpl2netCDFClient(str(cfg), "starewql", DATE)
-    result = client.stareql()
-    assert len(result) == 3
-    assert all(Path(v).is_file() for v in result.values())
-
-
-@pytest.mark.parametrize(
-    "cmd,expected",
-    [
-        ("l1_stare_l2", "dailystare"),
-        ("l1_stare_l2wql", "dailystarewql"),
-        ("starewql", "stareql"),
-    ],
-)
-def test_stare_command_dispatch(cmd, expected):
-    with patch("lidar_wind_toolbox.command_line.hpl2netCDFClient") as client_class:
-        with patch.object(
-            sys, "argv", ["hpl2netCDF-client", "-u", "site.conf", "-d", "2024-07-20", "-c", cmd]
-        ):
-            main()
-        client = client_class.return_value
-        getattr(client, expected).assert_called_once_with()
-        for other in {"dailystare", "dailystarewql", "stareql"} - {expected}:
-            getattr(client, other).assert_not_called()
-
-
-def test_cli_requires_explicit_configuration():
-    with patch.object(sys, "argv", ["hpl2netCDF-client", "-d", "2024-07-20", "-c", "starewql"]):
-        with pytest.raises(SystemExit) as ex:
-            main()
-    assert ex.value.code == 2
 
 
 def test_quicklook_prefix_fallback_preserves_legacy_naming(tmp_path):

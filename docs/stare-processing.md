@@ -32,7 +32,7 @@ the stare timestamps. Use time bounds and datasets with the same time
 convention. `fit_lags=(1, 3)` includes both endpoints. The returned Level-2
 dataset has no legacy `config` variable; file writing remains the caller's
 responsibility. Lazy input datasets may load data from their source during
-calculation. The legacy config-based command continues to work as before.
+calculation. The config-based daily runner remains available as a Python function.
 
 ## 1. Inputs verified from the supplied AWI L1 file
 
@@ -100,47 +100,24 @@ This check is deliberately independent of the epsilon computation. Both real inp
 
 ## 4. Run the retrieval
 
-```bash
-wind-lidar-process -u examples/stare_awi_288.conf -d 2024-07-20 -c l1_stare_l2
-```
-
-The processor reads both daily inputs, screens line-of-sight velocity using the intensity-derived signal, computes lagged autocovariances and a Lenschow-style noise correction, and estimates `epsilon` using an O'Connor-style relationship with the supporting horizontal wind speed. The supplied configuration uses 30-minute time bins and lag indices 0–5, fitting indices 1–5 **inclusively** (`xarray.sel(lag=slice(1,5))`).
-
-To produce the Level-2 product **and** three quicklooks (dissipation rate, atmospheric variance, mean vertical velocity):
-
-```bash
-wind-lidar-process -u examples/stare_awi_288.conf -d 2024-07-20 -c l1_stare_l2wql
-```
-
-To generate quicklooks from an **existing** stare L2 file, without rerunning retrieval:
-
-```bash
-wind-lidar-process -u examples/stare_awi_288.conf -d 2024-07-20 -c starewql
-```
-
-The Python API provides the same functionality:
+The standalone daily runner still accepts the example config and writes the Level-2 NetCDF. It no longer requires the removed legacy client or command:
 
 ```python
 from datetime import datetime
-from lidar_wind_toolbox.hpl2netCDF_client import hpl2netCDFClient
+from lidar_wind_toolbox.config import config
+from lidar_wind_toolbox.stare.processing import run_stare_l2_daily
+from lidar_wind_toolbox.stare.quicklooks import write_stare_l2_quicklooks
 
-client = hpl2netCDFClient(
-    "examples/stare_awi_288.conf", "l1_stare_l2", datetime(2024, 7, 20)
-)
-outfile, quicklooks = client.dailystarewql()
-print(outfile)
-print(quicklooks)
+settings = config.gen_confDict("examples/stare_awi_288.conf")
+day = datetime(2024, 7, 20)
+output_file = run_stare_l2_daily(day, settings)
+quicklooks = write_stare_l2_quicklooks(output_file, day, settings)
+print(output_file, quicklooks)
 ```
 
-Both CLI commands are **implemented in this revision**. `starewql` requires an existing stare L2 file. Quicklooks are written to `NC_STARE_L2_QL_PATH/YYYY/YYYYMM/` and now use `NC_STARE_L2_QL_BASENAME` for their filename prefix, falling back to `NC_STARE_L2_BASENAME` if the quicklook basename is absent.
+For quicklooks from an existing Level-2 file, call `write_stare_l2_quicklooks` with its path, date and the plotting settings. The typed in-memory API above is an alternative when input datasets are already available.
 
-With the supplied example configuration, the resulting quicklooks are:
-
-```text
-awi_rao_dlidST00_l2_stare_ql_epsilon_20240720.png
-awi_rao_dlidST00_l2_stare_ql_atmo_var_20240720.png
-awi_rao_dlidST00_l2_stare_ql_wmean_20240720.png
-```
+The processor screens line-of-sight velocity using the intensity-derived signal, computes lagged autocovariances and a Lenschow-style noise correction, and estimates `epsilon` using supporting horizontal wind speed. The supplied configuration uses 30-minute bins and lag indices 0–5, fitting indices 1–5 inclusively.
 
 ## 5. Outputs
 

@@ -21,6 +21,6 @@
 - Remove redundant standard-library runtime dependencies from setup metadata, include the Markdown README in package metadata, and use package discovery.
 - Add synthetic quicklook and command-dispatch regression tests.
 
-**Not changed:** epsilon retrieval physics, the O'Connor length-scale formula, assumed sampling interval, beam-divergence convention, default screening, uncertainty model, the wind processing algorithms, or existing licensing notices.
+**Not changed:** epsilon retrieval physics, the O'Connor length-scale formula, assumed sampling interval, beam-divergence convention, default screening, uncertainty model, the wind processing algorithms.
 
-**Outstanding:** verify geometrical beam divergence and sampling assumptions, validate epsilon scientifically against independent observations, verify production compressed NetCDF4 CLI output, extend regression coverage to wind and NRT modes, and resolve BSD vs non-commercial notices before public release.
+**Outstanding:** verify geometrical beam divergence and sampling assumptions, validate epsilon scientifically against independent observations, verify production compressed NetCDF4 CLI output, extend regression coverage to wind and NRT modes.
