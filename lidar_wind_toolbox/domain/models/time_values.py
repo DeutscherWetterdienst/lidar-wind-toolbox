@@ -11,6 +11,10 @@ from lidar_wind_toolbox.domain.time import normalize_utc
 def normalize_time_values(time_values: np.ndarray) -> npt.NDArray[np.datetime64]:
     """Interpret numeric values as Unix seconds and preserve fractional seconds."""
     samples = np.asarray(time_values)
+    if np.issubdtype(samples.dtype, np.timedelta64) or np.issubdtype(
+        samples.dtype, np.complexfloating
+    ):
+        raise ValueError("timestamps must be datetimes or real Unix seconds")
     if np.issubdtype(samples.dtype, np.number):
         seconds = samples.astype(np.float64)
         valid = np.isfinite(seconds)

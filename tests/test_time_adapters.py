@@ -74,6 +74,27 @@ def test_aware_object_times_preserve_nanoseconds_and_missing_values() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "values",
+    [np.array([1 + 2j]), np.array([1], dtype="timedelta64[s]")],
+)
+def test_timestamp_normalization_rejects_non_timestamp_units(values) -> None:
+    from lidar_wind_toolbox.domain.models.time_values import normalize_time_values
+
+    with pytest.raises(ValueError, match="real Unix seconds"):
+        normalize_time_values(values)
+
+
+def test_timestamp_normalization_rejects_nonexistent_local_sample_time() -> None:
+    from zoneinfo import ZoneInfo
+
+    from lidar_wind_toolbox.domain.models.time_values import normalize_time_values
+
+    nonexistent = datetime(2024, 3, 31, 1, 30, tzinfo=ZoneInfo("Europe/London"))
+    with pytest.raises(ValueError, match="nonexistent local time"):
+        normalize_time_values(np.array([nonexistent], dtype=object))
+
+
 def test_local_bounds_and_fractional_seconds_survive_netcdf_output(tmp_path) -> None:
     from datetime import timezone
 
