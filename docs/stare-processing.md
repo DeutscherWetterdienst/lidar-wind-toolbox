@@ -6,7 +6,7 @@ See also [Stare code structure](stare-structure.md).
 
 ## Typed in-memory API
 
-The experimental calculation can be called without a config file or file I/O:
+The experimental calculation accepts datasets and does not open or write files:
 
 ```python
 from datetime import datetime
@@ -31,7 +31,8 @@ level2 = retrieve_stare_epsilon(
 the stare timestamps. Use time bounds and datasets with the same time
 convention. `fit_lags=(1, 3)` includes both endpoints. The returned Level-2
 dataset has no legacy `config` variable; file writing remains the caller's
-responsibility. The legacy config-based command continues to work as before.
+responsibility. Lazy input datasets may load data from their source during
+calculation. The legacy config-based command continues to work as before.
 
 ## 1. Inputs verified from the supplied AWI L1 file
 

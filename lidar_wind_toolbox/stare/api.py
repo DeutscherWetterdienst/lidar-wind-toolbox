@@ -67,8 +67,9 @@ def retrieve_stare_epsilon(
     """Return an in-memory Level-2 stare product, using wind L2 as support.
 
     Start and end select bin edges; omitted edges are inferred from the input.
-    Inputs and time bounds should use the same time convention. No files are read
-    or written, and the product contains no legacy config provenance.
+    Inputs and time bounds should use the same time convention. This function
+    does not open or write files, but lazy inputs may load data from their source.
+    The product contains no legacy config provenance.
     """
     internal = _retrieve_stare_internal(stare, wind, settings=settings, start=start, end=end)
     return stare_output_to_xarray(internal)
