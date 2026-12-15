@@ -1,0 +1,57 @@
+"""Instrument adapters must preserve UTC sample times and their fractions."""
+
+from datetime import datetime, timedelta
+
+import numpy as np
+import pytest
+import xarray as xr
+
+from lidar_wind_toolbox.domain.calculation.time_grid import build_time_grid
+from lidar_wind_toolbox.retrieval.xarray_adapter import halo_scan, windcube_scan
+
+
+@pytest.mark.parametrize("instrument", ["halo", "windcube"])
+@pytest.mark.parametrize("numeric_seconds", [False, True])
+def test_instrument_adapter_preserves_subsecond_utc_time(instrument, numeric_seconds) -> None:
+    time = np.array(["2024-01-01T00:00:00.125", "2024-01-01T00:00:00.875"], dtype="datetime64[ms]")
+    if numeric_seconds:
+        time = np.array([1704067200.125, 1704067200.875])
+    radial = np.array([[1.0], [2.0]])
+    if instrument == "halo":
+        dataset = xr.Dataset(
+            {
+                "dv": (("time", "range"), radial),
+                "intensity": (("time", "range"), np.full_like(radial, 2.0)),
+                "beta": (("time", "range"), np.ones_like(radial)),
+                "azi": ("time", [0.0, 90.0]),
+                "zenith": ("time", [30.0, 30.0]),
+                "range_bnds": (("range", "nv"), [[75.0, 125.0]]),
+                "prf": 10000.0,
+                "nsmpl": 10.0,
+                "nqv": 20.0,
+            },
+            coords={"time": time, "range": [100.0]},
+        )
+        scan = halo_scan(dataset, range_gate_length=50)
+    else:
+        dataset = xr.Dataset(
+            {
+                "radial_wind_speed": (("time", "gate_index"), radial),
+                "cnr": (("time", "gate_index"), np.zeros_like(radial)),
+                "azimuth": ("time", [0.0, 90.0]),
+                "elevation": ("time", [60.0, 60.0]),
+                "range": ("gate_index", [100.0]),
+                "range_gate_length": 50.0,
+            },
+            coords={"time": time},
+        )
+        scan = windcube_scan(dataset)
+    expected = np.array(
+        ["2024-01-01T00:00:00.125", "2024-01-01T00:00:00.875"], dtype="datetime64[ns]"
+    )
+    np.testing.assert_array_equal(scan.time, expected)
+    start = datetime(2024, 1, 1, 0, 0, 0, 500000)
+    grid = build_time_grid(scan.time, start, start + timedelta(minutes=10), 10)
+    np.testing.assert_array_equal(grid.sample_bin, [-1, 0])
+    np.testing.assert_array_equal(grid.bounds, [[1704067200.5, 1704067800.5]])
+    np.testing.assert_array_equal(grid.timestamps, [1704067800.5])

@@ -10,6 +10,7 @@ from lidar_wind_toolbox.domain.models import (
     LidarScan,
     WindRetrievalResult,
 )
+from lidar_wind_toolbox.domain.models.time_values import normalize_time_values
 
 
 def halo_scan(dataset: xr.Dataset, range_gate_length: int) -> LidarScan:
@@ -21,7 +22,7 @@ def halo_scan(dataset: xr.Dataset, range_gate_length: int) -> LidarScan:
     height = median_elevation * range_values
 
     return LidarScan(
-        time=np.asarray(dataset["time"].data).astype("datetime64[s]"),
+        time=normalize_time_values(np.asarray(dataset["time"].data)),
         azimuth_angle=np.asarray(dataset["azi"].data),
         elevation_angle=elevation,
         radial_velocity=radial,
@@ -51,7 +52,7 @@ def windcube_scan(dataset: xr.Dataset) -> LidarScan:
         height = np.nanmedian(calculated_height) * radial_range
     range_bounds = np.column_stack((height - gate_length / 2, height + gate_length / 2))
     return LidarScan(
-        time=np.asarray(dataset["time"].data).astype("datetime64[s]"),
+        time=normalize_time_values(np.asarray(dataset["time"].data)),
         azimuth_angle=np.asarray(dataset["azimuth"].data),
         elevation_angle=np.asarray(dataset["elevation"].data),
         radial_velocity=radial,

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 
 from lidar_wind_toolbox.domain.models import TimeGrid
+from lidar_wind_toolbox.domain.models.time_values import normalize_time_values
 
 
 def build_time_grid(
@@ -51,20 +52,10 @@ def build_time_grid(
         np.datetime64(end) + step,
         step,
     )
-    samples = np.asarray(time_values)
-    if np.issubdtype(samples.dtype, np.number):
-        seconds = samples.astype(np.float64)
-        valid = np.isfinite(seconds)
-        if np.any(np.abs(seconds[valid]) >= 9_223_372_036):
-            raise ValueError("numeric Unix timestamps exceed datetime64[ns] range")
-        values = np.full(samples.shape, np.datetime64("NaT"), dtype="datetime64[ns]")
-        values[valid] = (
-            np.rint(seconds[valid] * 1_000_000_000).astype("int64").astype("datetime64[ns]")
-        )
-    else:
-        values = samples.astype("datetime64[ns]")
+    values = normalize_time_values(time_values)
     sample_bin = np.searchsorted(edges, values, side="right") - 1
     sample_bin[(sample_bin < 0) | (sample_bin >= len(edges) - 1)] = -1
-    timestamps = edges[1:].astype("datetime64[s]").astype(np.int64)
-    bounds = np.column_stack((edges[:-1], edges[1:])).astype("datetime64[s]").astype(np.int64)
+    seconds = edges.astype("datetime64[ns]").astype(np.int64).astype(np.float64) / 1_000_000_000
+    timestamps = seconds[1:]
+    bounds = np.column_stack((seconds[:-1], seconds[1:]))
     return TimeGrid(edges, timestamps, bounds, sample_bin)
