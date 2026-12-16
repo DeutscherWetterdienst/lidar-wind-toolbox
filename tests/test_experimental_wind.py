@@ -20,9 +20,11 @@ from lidar_wind_toolbox.processing import retrieve_vad
 from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix
 
 
-@pytest.mark.parametrize("system", ["halo", "windcube"])
+@pytest.mark.parametrize(
+    "system,scan_type", [("halo", "vad"), ("halo", "dbs"), ("windcube", "vad")]
+)
 @pytest.mark.parametrize("exclude", [False, True])
-def test_wind_retrieval_with_interleaved_vertical_beams(system, exclude) -> None:
+def test_wind_retrieval_with_interleaved_vertical_beams(system, scan_type, exclude) -> None:
     # Four slanted directions plus a vertical stare in each scan cycle.
     azimuth = np.tile([0.0, 90.0, 180.0, 270.0, 0.0], 8)
     elevation = np.tile([60.0, 60.0, 60.0, 60.0, 90.0], 8)
@@ -72,7 +74,7 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, exclude) -> None
             wavelength_m=1.5e-6,
         ),
         product=ProductMetadata(title="test", institution="test", site_location="test"),
-        scan_type="vad",
+        scan_type=scan_type,
         processing_version="test",
         processed_at=end,
     )

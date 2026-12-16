@@ -27,6 +27,9 @@ file contents, `process_vad_files` returns Level-1 and Level-2 datasets;
 `retrieve_vad` processes an existing Level-1 dataset. Both select the
 instrument adapter from `ProcessingContext`. The existing
 `WindCubeLevel1ReaderSettings` model is currently also used for Halo input.
+The Python API also accepts `scan_type="dbs"` for Halo data with the normalized
+one-dimensional range layout. Synthetic DBS retrievals are tested; verification
+with representative Halo-DBS files is still needed. The CLI selects VAD.
 
 For a daily WindCube VAD run, copy and adapt
 [`examples/windcube_vad.toml`](examples/windcube_vad.toml), then pass the native

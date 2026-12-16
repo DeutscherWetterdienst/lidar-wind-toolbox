@@ -83,9 +83,11 @@ def read_windcube_scan_files_bytes(
 ) -> xr.Dataset:
     """Read and normalize WindCube scan files into the internal retrieval dataset."""
 
-    if context.scan_type != "vad":
+    if context.scan_type != "vad" and not (
+        context.instrument.system == "halo" and context.scan_type == "dbs"
+    ):
         raise UnsupportedScanTypeError(
-            f"read_windcube_scan_files currently requires scan_type='vad', got {context.scan_type!r}"
+            f"unsupported scan type {context.scan_type!r} for {context.instrument.system}"
         )
 
     if not files:
@@ -278,9 +280,11 @@ def retrieve_vad(
     #         f"retrieve_windcube_vad requires a WindCube context, got {context.instrument.system!r}"
     #     )
 
-    if context.scan_type != "vad":
+    if context.scan_type != "vad" and not (
+        context.instrument.system == "halo" and context.scan_type == "dbs"
+    ):
         raise UnsupportedScanTypeError(
-            f"retrieve_windcube_vad requires scan_type='vad', got {context.scan_type!r}"
+            f"unsupported scan type {context.scan_type!r} for {context.instrument.system}"
         )
 
     window = ProcessingWindow(context.window.start, context.window.end)
