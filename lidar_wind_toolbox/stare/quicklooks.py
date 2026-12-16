@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+from dataclasses import dataclass
+from pathlib import Path
 
 import matplotlib.colors as mcolors
 import matplotlib.dates as mdates
@@ -12,7 +14,30 @@ import xarray as xr
 from matplotlib import cm
 from matplotlib.ticker import MultipleLocator
 
+from lidar_wind_toolbox.domain.time import normalize_utc
 from lidar_wind_toolbox.stare.processing import _normalize_bound
+
+
+@dataclass(frozen=True)
+class StareQuicklookSettings:
+    """Display limits for experimental Stare quicklooks."""
+
+    max_height_m: float | None = None
+    epsilon_min: float = 1e-5
+    epsilon_max: float = 1e-2
+    variance_min: float = 1e-4
+    variance_max: float = 1.0
+    wmean_abs_max: float = 2.0
+
+    def __post_init__(self) -> None:
+        if self.max_height_m is not None and self.max_height_m <= 0:
+            raise ValueError("max_height_m must be positive")
+        if not 0 < self.epsilon_min < self.epsilon_max:
+            raise ValueError("epsilon limits must be positive and increasing")
+        if not 0 < self.variance_min < self.variance_max:
+            raise ValueError("variance limits must be positive and increasing")
+        if self.wmean_abs_max <= 0:
+            raise ValueError("wmean_abs_max must be positive")
 
 
 def _parse_str(confDict, key, default):
@@ -150,9 +175,8 @@ def _setup_dltoolbox_time_axis(ax, date_chosen, time_delta):
     )
 
 
-def _setup_dltoolbox_height_axis(ax, height, confDict):
-    hmax_cfg = confDict.get("STARE_QL_MAX_HEIGHT", None)
-    hmax_raw = float(hmax_cfg) if hmax_cfg is not None else float(np.nanmax(height))
+def _setup_dltoolbox_height_axis(ax, height, max_height):
+    hmax_raw = float(max_height) if max_height is not None else float(np.nanmax(height))
     hmax = np.round(hmax_raw, -2) + 100
 
     if hmax >= 6000:
@@ -172,7 +196,6 @@ def _setup_dltoolbox_height_axis(ax, height, confDict):
 
 def _plot_stare_single_panel(
     date_chosen,
-    confDict,
     time_mean,
     height,
     Z,
@@ -184,12 +207,9 @@ def _plot_stare_single_panel(
     vmin,
     vmax,
     logscale=True,
+    max_height=None,
+    utc_offset_hours=0,
 ):
-    if "UTC_OFFSET" in confDict:
-        time_delta = int(confDict["UTC_OFFSET"])
-    else:
-        time_delta = 0
-
     fig, axes = plt.subplots(1, 1, figsize=(18, 12))
     fig.set_facecolor("w")
     ax = axes
@@ -235,8 +255,8 @@ def _plot_stare_single_panel(
     ax.set_xlabel(date_chosen.strftime("%Y-%m-%d") + "\n" + "time (UTC)", fontsize=22)
     ax.set_ylabel(r"$\rm{height}\;/\;\rm{m}$", fontsize=22)
 
-    _setup_dltoolbox_time_axis(ax, date_chosen, time_delta)
-    _setup_dltoolbox_height_axis(ax, height, confDict)
+    _setup_dltoolbox_time_axis(ax, date_chosen, utc_offset_hours)
+    _setup_dltoolbox_height_axis(ax, height, max_height)
 
     if outfile is None:
         plt.close(fig)
@@ -516,7 +536,6 @@ def quicklook_stare_epsilon(ds, date_chosen, confDict, savefig=True):
 
     return _plot_stare_single_panel(
         date_chosen,
-        confDict,
         time_mean,
         height,
         Z,
@@ -527,6 +546,8 @@ def quicklook_stare_epsilon(ds, date_chosen, confDict, savefig=True):
         vmin=vmin,
         vmax=vmax,
         logscale=True,
+        max_height=confDict.get("STARE_QL_MAX_HEIGHT"),
+        utc_offset_hours=int(confDict.get("UTC_OFFSET", 0)),
     )
 
 
@@ -593,7 +614,6 @@ def quicklook_stare_atmospheric_variance(ds, date_chosen, confDict, savefig=True
 
     return _plot_stare_single_panel(
         date_chosen,
-        confDict,
         time_mean,
         height,
         Z,
@@ -604,6 +624,8 @@ def quicklook_stare_atmospheric_variance(ds, date_chosen, confDict, savefig=True
         vmin=vmin,
         vmax=vmax,
         logscale=True,
+        max_height=confDict.get("STARE_QL_MAX_HEIGHT"),
+        utc_offset_hours=int(confDict.get("UTC_OFFSET", 0)),
     )
 
 
@@ -621,7 +643,6 @@ def quicklook_stare_wmean(ds, date_chosen, confDict, savefig=True):
 
     return _plot_stare_single_panel(
         date_chosen,
-        confDict,
         time_mean,
         height,
         Z,
@@ -632,6 +653,8 @@ def quicklook_stare_wmean(ds, date_chosen, confDict, savefig=True):
         vmin=-wmax,
         vmax=wmax,
         logscale=False,
+        max_height=confDict.get("STARE_QL_MAX_HEIGHT"),
+        utc_offset_hours=int(confDict.get("UTC_OFFSET", 0)),
     )
 
 
@@ -648,3 +671,74 @@ def write_stare_l2_quicklooks(l2_stare_file, date_chosen, confDict):
         ds.close()
 
     return {"epsilon": out_eps, "atmospheric_variance": out_var, "wmean": out_wmean}
+
+
+def write_stare_quicklooks(
+    input_path: Path,
+    day: dt.datetime,
+    *,
+    epsilon_path: Path,
+    variance_path: Path,
+    wmean_path: Path,
+    settings: StareQuicklookSettings = StareQuicklookSettings(),
+) -> dict[str, Path | None]:
+    """Write experimental Stare quicklooks to explicit paths for a UTC day."""
+    day = normalize_utc(day)
+    with xr.open_dataset(input_path) as dataset:
+        times = _quicklook_times(dataset)
+        height = dataset.height.data
+        plots = (
+            (
+                "epsilon",
+                "epsilon",
+                epsilon_path,
+                r"$\rm{TKE\;dissipation\;rate}$",
+                r"$\rm{TKE\;dissipation\;rate}\;/\;\rm{m}^{2}\,\rm{s}^{-3}$",
+                cm.CMRmap,
+                settings.epsilon_min,
+                settings.epsilon_max,
+                True,
+            ),
+            (
+                "atmospheric_variance",
+                "atmospheric_variance",
+                variance_path,
+                r"$\rm{atmospheric\;variance}$",
+                r"$\rm{atmospheric\;variance}\;/\;\rm{m}^{2}\,\rm{s}^{-2}$",
+                cm.Spectral_r,
+                settings.variance_min,
+                settings.variance_max,
+                True,
+            ),
+            (
+                "wmean",
+                "w_mean",
+                wmean_path,
+                r"$\rm{mean\;vertical\;wind\;speed}$",
+                r"$\rm{mean\;vertical\;wind\;speed}\;/\;\rm{m}\,\rm{s}^{-1}$",
+                cm.seismic,
+                -settings.wmean_abs_max,
+                settings.wmean_abs_max,
+                False,
+            ),
+        )
+        result: dict[str, Path | None] = {}
+        for key, variable, path, title, label, cmap, vmin, vmax, logscale in plots:
+            values = np.asarray(dataset[variable].data, dtype=float)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            output = _plot_stare_single_panel(
+                day,
+                times,
+                height,
+                values,
+                title=title,
+                cbar_label=label,
+                outfile=path,
+                cmap=cmap,
+                vmin=vmin,
+                vmax=vmax,
+                logscale=logscale,
+                max_height=settings.max_height_m,
+            )
+            result[key] = Path(output) if output is not None else None
+        return result

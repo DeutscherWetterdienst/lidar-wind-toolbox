@@ -109,6 +109,26 @@ def test_quicklooks_missing_l2_does_not_create_output_dir(tmp_path):
     assert not (tmp_path / "output").exists()
 
 
+def test_typed_stare_quicklooks_use_explicit_paths(tmp_path, synthetic_stare_l2):
+    from lidar_wind_toolbox.stare import StareQuicklookSettings, write_stare_quicklooks
+
+    paths = {
+        "epsilon": tmp_path / "figures" / "epsilon.png",
+        "atmospheric_variance": tmp_path / "figures" / "variance.png",
+        "wmean": tmp_path / "figures" / "wmean.png",
+    }
+    result = write_stare_quicklooks(
+        synthetic_stare_l2,
+        DATE.replace(tzinfo=UTC),
+        epsilon_path=paths["epsilon"],
+        variance_path=paths["atmospheric_variance"],
+        wmean_path=paths["wmean"],
+        settings=StareQuicklookSettings(max_height_m=3000),
+    )
+    assert result == paths
+    assert all(path.stat().st_size > 1000 for path in paths.values())
+
+
 def test_quicklook_prefix_fallback_preserves_legacy_naming(tmp_path):
     from lidar_wind_toolbox.stare.quicklooks import build_stare_ql_filename
 

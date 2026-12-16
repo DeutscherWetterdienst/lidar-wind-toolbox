@@ -137,6 +137,20 @@ print(output_file, quicklooks)
 
 For quicklooks from an existing Level-2 file, call `write_stare_l2_quicklooks` with its path, date and the plotting settings. The typed in-memory API above is an alternative when input datasets are already available.
 
+The typed quicklook API takes explicit output paths and optional display settings:
+
+```python
+from lidar_wind_toolbox.stare import StareQuicklookSettings, write_stare_quicklooks
+
+write_stare_quicklooks(
+    Path("stare-l2.nc"), datetime(2024, 7, 20, tzinfo=UTC),
+    epsilon_path=Path("epsilon.png"),
+    variance_path=Path("variance.png"),
+    wmean_path=Path("wmean.png"),
+    settings=StareQuicklookSettings(max_height_m=3000),
+)
+```
+
 The processor screens line-of-sight velocity using the intensity-derived signal, computes lagged autocovariances and a Lenschow-style noise correction, and estimates `epsilon` using supporting horizontal wind speed. The supplied configuration uses 30-minute bins and lag indices 0–5, fitting indices 1–5 inclusively.
 
 ## 5. Outputs
