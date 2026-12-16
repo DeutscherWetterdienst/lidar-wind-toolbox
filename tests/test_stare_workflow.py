@@ -619,14 +619,16 @@ def test_inferred_stare_window_includes_sample_at_midnight(synthetic_stare_input
     assert result.n_samples.values[144, 0] == 1
 
 
-def test_stare_dst_fallback_matches_equivalent_utc_window(synthetic_stare_inputs):
+@pytest.mark.parametrize(
+    "start", [datetime(2024, 10, 27, 0, 50, tzinfo=UTC), datetime(2024, 3, 31, 0, 50, tzinfo=UTC)]
+)
+def test_stare_dst_transition_matches_equivalent_utc_window(synthetic_stare_inputs, start):
     from datetime import timedelta
     from zoneinfo import ZoneInfo
 
     from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
 
     stare, wind = synthetic_stare_inputs
-    start = datetime(2024, 10, 27, 0, 50, tzinfo=UTC)
     end = start + timedelta(minutes=20)
     stare = stare.assign_coords(
         time=pd.date_range(start.replace(tzinfo=None), periods=201, freq="6s")
@@ -688,4 +690,36 @@ def test_stare_accepts_named_time_coordinate_on_existing_time_dimension(syntheti
         start=start,
         end=end,
     )
+    xr.testing.assert_identical(actual, expected)
+
+
+@pytest.mark.parametrize("missing_input", ["stare", "wind"])
+def test_stare_ignores_missing_time_coordinates(synthetic_stare_inputs, missing_input):
+    from datetime import timedelta
+
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    source = stare if missing_input == "stare" else wind
+    values = source.time.values.astype("datetime64[ns]").copy()
+    values[0] = np.datetime64("NaT")
+    with_missing = source.assign_coords(time=values)
+    without_missing = source.isel(time=slice(1, None))
+    settings = StareRetrievalSettings(
+        snr_limit=0, n_negatives=100, u_time_smooth=1, u_height_smooth=1, min_sigma2=0
+    )
+    start = datetime(2024, 7, 20, tzinfo=UTC)
+    end = start + timedelta(minutes=20)
+    if missing_input == "stare":
+        actual = retrieve_stare_epsilon(with_missing, wind, settings=settings, start=start, end=end)
+        expected = retrieve_stare_epsilon(
+            without_missing, wind, settings=settings, start=start, end=end
+        )
+    else:
+        actual = retrieve_stare_epsilon(
+            stare, with_missing, settings=settings, start=start, end=end
+        )
+        expected = retrieve_stare_epsilon(
+            stare, without_missing, settings=settings, start=start, end=end
+        )
     xr.testing.assert_identical(actual, expected)
