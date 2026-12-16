@@ -140,8 +140,8 @@ def test_wind_retrieval_result_owns_and_records_output_arrays() -> None:
 
 
 @pytest.mark.parametrize("include_snr", [False, True])
-def test_typed_output_adapter_matches_legacy_adapter(include_snr: bool) -> None:
-    from lidar_wind_toolbox.retrieval.xarray_adapter import result_to_xarray, wind_result_to_xarray
+def test_typed_output_adapter_preserves_product_contract(include_snr: bool) -> None:
+    from lidar_wind_toolbox.retrieval.xarray_adapter import wind_result_to_xarray
 
     result = WindRetrievalResult(
         time=np.array([1]),
@@ -150,16 +150,6 @@ def test_typed_output_adapter_matches_legacy_adapter(include_snr: bool) -> None:
         height_bounds=np.array([[75.0, 125.0], [175.0, 225.0]]),
         horizontal_width=np.array([20.0, 40.0]),
     )
-    config = {
-        "BLINDZONE_GATES": "1",
-        "EXPERIMENTAL_WIND_RETRIEVAL": str(int(include_snr)),
-        "SYSTEM_LATITUDE": "52.0",
-        "SYSTEM_LONGITUDE": "14.0",
-        "SYSTEM_ALTITUDE": "100.0",
-        "SYSTEM_WAVELENGTH": "1.552e-6",
-    }
-    expected = result_to_xarray(result, config).drop_vars("config")
-    expected.attrs.pop("File_Configuration")
     actual = wind_result_to_xarray(
         result,
         blindzone_gates=1,
@@ -169,6 +159,16 @@ def test_typed_output_adapter_matches_legacy_adapter(include_snr: bool) -> None:
         altitude=100.0,
         wavelength=1.552e-6,
     )
-    import xarray as xr
-
-    xr.testing.assert_identical(actual, expected)
+    np.testing.assert_array_equal(actual.height, [200.0])
+    np.testing.assert_array_equal(actual.height_bnds, [[175.0, 225.0]])
+    np.testing.assert_array_equal(actual.time, [1.0])
+    np.testing.assert_array_equal(actual.time_bnds, [[0.0, 1.0]])
+    assert actual.time.attrs["bounds"] == "time_bnds"
+    assert actual.u.item() == -999.0
+    assert actual.qwind.item() == 0
+    assert actual.lat.item() == 52.0
+    assert actual.lon.item() == 14.0
+    assert actual.zsl.item() == 100.0
+    assert ("snr" in actual) is include_snr
+    assert "config" not in actual
+    assert "File_Configuration" not in actual.attrs
