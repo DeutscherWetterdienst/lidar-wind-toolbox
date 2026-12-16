@@ -11,7 +11,7 @@ from lidar_wind_toolbox.domain.models.time_values import normalize_time_values
 from lidar_wind_toolbox.domain.time import normalize_utc
 from lidar_wind_toolbox.stare.calculation import (
     _ensure_height_dim,
-    _replace_time_bins_with_midpoints,
+    _replace_time_bins_with_ends,
     build_u_for_epsilon_xr,
     estimate_epsilon_from_vertical_stare,
     screen_stare_dv_with_snr,
@@ -155,14 +155,15 @@ def build_wind_l2_filename(confDict, date_chosen):
 
 def _normalize_dataset_time(dataset, name):
     coord = dataset[name]
-    if coord.dims != (name,):
+    if coord.ndim != 1:
         raise ValueError(f"{name} must be a one-dimensional time coordinate")
+    dim = coord.dims[0]
     values = normalize_time_values(np.asarray(coord.data))
     valid = ~np.isnat(values)
     if not valid.any():
         raise ValueError(f"{name} must contain at least one valid timestamp")
-    normalized = dataset.assign_coords({name: (name, values)})
-    return normalized.isel({name: np.flatnonzero(valid)})
+    normalized = dataset.assign_coords({name: (dim, values)})
+    return normalized.isel({dim: np.flatnonzero(valid)})
 
 
 def _normalize_bound(value):
@@ -209,17 +210,26 @@ def lvl2_stare_epsilon(
     """
     ds_stare = _normalize_dataset_time(ds_stare, time_name)
     ds_wind = _normalize_dataset_time(ds_wind, "time")
+    from lidar_wind_toolbox.domain.calculation.time_grid import build_time_grid
+
     t = pd.to_datetime(ds_stare[time_name].values)
     date_start = _normalize_bound(date_start)
     date_end = _normalize_bound(date_end)
     if date_start is None:
         date_start = pd.Timestamp(t.min()).floor("D")
     if date_end is None:
-        date_end = pd.Timestamp(t.max()).ceil("D")
+        date_end = pd.Timestamp(t.max()).floor("D") + pd.Timedelta(days=1)
 
-    bins = pd.date_range(start=date_start, end=date_end, freq=binsize)
-    if len(bins) < 2:
-        raise ValueError("Not enough time bins created. Check date_start/date_end/binsize.")
+    duration = pd.to_timedelta(binsize)
+    if duration <= pd.Timedelta(0) or duration % pd.Timedelta(minutes=1):
+        raise ValueError("binsize must be a positive whole number of minutes")
+    grid = build_time_grid(
+        ds_stare[time_name].values,
+        date_start,
+        date_end,
+        int(duration / pd.Timedelta(minutes=1)),
+    )
+    bins = pd.DatetimeIndex(grid.edges)
 
     stare_ds = xr.Dataset(
         {
@@ -276,32 +286,30 @@ def lvl2_stare_epsilon(
     snr_scr = _ensure_height_dim(stare_scr["snr_screened"], elevation_deg=stare_elevation_deg)
     screen_mask = _ensure_height_dim(stare_scr["screen_mask"], elevation_deg=stare_elevation_deg)
 
-    snr_binned = snr_scr.groupby_bins("time", bins, right=True, include_lowest=False).median("time")
-    snr_binned = _replace_time_bins_with_midpoints(
+    snr_binned = snr_scr.groupby_bins("time", bins, right=False, include_lowest=True).median("time")
+    snr_binned = _replace_time_bins_with_ends(
         snr_binned, bins=bins, old_dim="time_bins", new_dim="time"
     )
     snr_binned = _ensure_height_dim(snr_binned, elevation_deg=stare_elevation_deg)
 
-    screen_fraction = screen_mask.groupby_bins("time", bins, right=True, include_lowest=False).mean(
+    screen_fraction = screen_mask.groupby_bins("time", bins, right=False, include_lowest=True).mean(
         "time"
     )
-    screen_fraction = _replace_time_bins_with_midpoints(
+    screen_fraction = _replace_time_bins_with_ends(
         screen_fraction, bins=bins, old_dim="time_bins", new_dim="time"
     )
     screen_fraction = _ensure_height_dim(screen_fraction, elevation_deg=stare_elevation_deg)
 
     w_mean = _ensure_height_dim(stare_scr["dv_screened"], elevation_deg=stare_elevation_deg)
-    w_mean = w_mean.groupby_bins("time", bins, right=True, include_lowest=False).mean("time")
-    w_mean = _replace_time_bins_with_midpoints(
-        w_mean, bins=bins, old_dim="time_bins", new_dim="time"
-    )
+    w_mean = w_mean.groupby_bins("time", bins, right=False, include_lowest=True).mean("time")
+    w_mean = _replace_time_bins_with_ends(w_mean, bins=bins, old_dim="time_bins", new_dim="time")
     w_mean = _ensure_height_dim(w_mean, elevation_deg=stare_elevation_deg)
 
     n_samples = _ensure_height_dim(
         stare_scr["dv_screened"].notnull(), elevation_deg=stare_elevation_deg
     )
-    n_samples = n_samples.groupby_bins("time", bins, right=True, include_lowest=False).sum("time")
-    n_samples = _replace_time_bins_with_midpoints(
+    n_samples = n_samples.groupby_bins("time", bins, right=False, include_lowest=True).sum("time")
+    n_samples = _replace_time_bins_with_ends(
         n_samples, bins=bins, old_dim="time_bins", new_dim="time"
     )
     n_samples = _ensure_height_dim(n_samples, elevation_deg=stare_elevation_deg)
@@ -348,6 +356,9 @@ def lvl2_stare_epsilon(
     eps_ds["w_std"] = np.sqrt(
         eps_ds["atmospheric_variance"].where(eps_ds["atmospheric_variance"] >= 0)
     )
+
+    eps_ds["time_bnds"] = (("time", "nv"), np.column_stack((bins[:-1].values, bins[1:].values)))
+    eps_ds["time"].attrs["bounds"] = "time_bnds"
 
     eps_ds.attrs["level2_product"] = "stare_epsilon"
     eps_ds.attrs["binsize"] = str(binsize)
@@ -468,6 +479,8 @@ def stare_output_to_xarray(eps_ds, confDict=None):
     """
     Convert internal stare dataset into final Level-2 style dataset.
     """
+    time_values = normalize_time_values(np.asarray(eps_ds["time"].data))
+    time_seconds = time_values.astype(np.int64).astype(np.float64) / 1_000_000_000
     out = xr.Dataset(
         {
             "epsilon": (
@@ -575,10 +588,18 @@ def stare_output_to_xarray(eps_ds, confDict=None):
             ),
         },
         coords={
-            "time": eps_ds["time"],
+            "time": ("time", time_seconds),
             "height": eps_ds["height"],
         },
     )
+    out["time"].attrs["units"] = "seconds since 1970-01-01 00:00:00"
+    if "time_bnds" in eps_ds:
+        bounds = normalize_time_values(np.asarray(eps_ds["time_bnds"].data))
+        out["time_bnds"] = (
+            ("time", "nv"),
+            bounds.astype(np.int64).astype(np.float64) / 1_000_000_000,
+        )
+        out["time"].attrs["bounds"] = "time_bnds"
 
     optional_float_vars = [
         "epsilon_uncertainty",

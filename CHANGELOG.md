@@ -1,5 +1,11 @@
 # Development changelog
 
+## Align Stare and VAD time conventions — 2026-12-14
+
+- Stare now bins observations as `[start, end)` and labels each bin with its end, matching VAD. Previously it used `(start, end]` and midpoint labels. Wind support is consequently interpolated at the new bin-end timestamps.
+- Stare Level-2 products now include `time_bnds`; in-memory product times and bounds are floating-point Unix seconds, like VAD. Explicit bounds in the typed Stare API must be timezone-aware. Existing naive bounds supplied to the lower-level legacy path continue to mean UTC.
+- This is a deliberate change to experimental results, not a numerical equivalence claim. For the synthetic regression fixture, the first three epsilon values changed from approximately `[6.72187e-5, 2.11131e-4, 1.16135e-5]` to `[6.66359e-5, 2.11897e-4, 1.02168e-5]` because the bin membership changed. The effect on observed products and the wind-support interpolation still requires scientific review.
+
 ## Observed wind L2 integration and provenance fix — 2026-10-30
 
 - Process a full observed AWI stare day (2024-07-20, instrument 288) with its matching observed VAD wind L2: 48 × 250 output grid, 4,345 non-missing epsilon retrievals, three quicklooks.

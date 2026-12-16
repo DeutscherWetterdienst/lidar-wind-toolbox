@@ -223,9 +223,14 @@ def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path, synthetic_star
         u_height_smooth=1,
         min_sigma2=0,
     )
-    assert internal.sizes == {"time": 2, "height": 8}
+    assert internal.sizes == {"time": 2, "height": 8, "nv": 2}
+    np.testing.assert_array_equal(
+        internal.time.values.astype("datetime64[s]"),
+        np.array(["2024-07-20T00:10", "2024-07-20T00:20"], dtype="datetime64[s]"),
+    )
+    np.testing.assert_array_equal(internal.n_samples.values[:, 0], [100, 100])
     np.testing.assert_allclose(
-        internal.epsilon.values[0, :3], [6.72186666e-5, 2.11130706e-4, 1.16134855e-5], rtol=1e-5
+        internal.epsilon.values[0, :3], [6.66358583e-5, 2.11896755e-4, 1.02167530e-5], rtol=1e-5
     )
     output = stare_output_to_xarray(internal)
     target = tmp_path / "stare.nc"
@@ -233,6 +238,20 @@ def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path, synthetic_star
     with xr.open_dataset(target) as reopened:
         np.testing.assert_allclose(reopened.epsilon, internal.epsilon, rtol=1e-6)
         np.testing.assert_array_equal(reopened.qepsilon, internal.qepsilon)
+        np.testing.assert_array_equal(
+            reopened.time.values.astype("datetime64[s]"),
+            np.array(["2024-07-20T00:10", "2024-07-20T00:20"], dtype="datetime64[s]"),
+        )
+        np.testing.assert_array_equal(
+            reopened.time_bnds.values.astype("datetime64[s]"),
+            np.array(
+                [
+                    ["2024-07-20T00:00", "2024-07-20T00:10"],
+                    ["2024-07-20T00:10", "2024-07-20T00:20"],
+                ],
+                dtype="datetime64[s]",
+            ),
+        )
 
 
 def test_legacy_stare_processing_produces_expected_values(synthetic_stare_inputs):
@@ -249,9 +268,9 @@ def test_legacy_stare_processing_produces_expected_values(synthetic_stare_inputs
         "STARE_ADD_EPSILON_UNCERTAINTY": "1",
     }
     result = process_stare_l2_from_ds(stare, wind, DATE, config)
-    assert result.sizes == {"time": 144, "height": 8}
+    assert result.sizes == {"time": 144, "height": 8, "nv": 2}
     np.testing.assert_allclose(
-        result.epsilon.values[0, :3], [6.72186666e-5, 2.11130706e-4, 1.16134855e-5], rtol=1e-5
+        result.epsilon.values[0, :3], [6.66358583e-5, 2.11896755e-4, 1.02167530e-5], rtol=1e-5
     )
     assert "epsilon_uncertainty" in result
     assert "STARE_ADD_EPSILON_UNCERTAINTY=1" in result.config.item()
@@ -416,10 +435,10 @@ def test_daily_stare_runner_works_without_client(tmp_path, synthetic_stare_input
 
     output_path = Path(run_stare_l2_daily(DATE, config))
     with xr.open_dataset(output_path) as result:
-        assert result.sizes == {"time": 144, "height": 8}
+        assert result.sizes == {"time": 144, "height": 8, "nv": 2}
         np.testing.assert_allclose(
             result.epsilon.values[0, :3],
-            [6.72186666e-5, 2.11130706e-4, 1.16134855e-5],
+            [6.66358583e-5, 2.11896755e-4, 1.02167530e-5],
             rtol=1e-5,
         )
         assert "config" in result
@@ -520,3 +539,153 @@ def test_typed_stare_rejects_input_without_valid_times(synthetic_stare_inputs):
         retrieve_stare_epsilon(
             stare.assign_coords(time=missing), wind, settings=StareRetrievalSettings()
         )
+
+
+def test_stare_autocovariance_bins_include_start_and_exclude_end():
+    from lidar_wind_toolbox.stare.calculation import binned_autocovariances
+
+    times = pd.to_datetime(
+        [
+            "2024-07-20 00:00",
+            "2024-07-20 00:05",
+            "2024-07-20 00:10",
+            "2024-07-20 00:15",
+            "2024-07-20 00:20",
+        ]
+    )
+    values = xr.DataArray(
+        [[1.0], [3.0], [10.0], [14.0], [1000.0]],
+        dims=("time", "height"),
+        coords={"time": times, "height": [100.0]},
+    )
+    bins = pd.date_range("2024-07-20 00:00", periods=3, freq="10min")
+
+    result = binned_autocovariances(values, bins=bins, lags=[0])
+
+    # The groups are [1, 3] and [10, 14]; 1000 is at the final, excluded end.
+    np.testing.assert_allclose(result.values[:, :, 0], [[1.0, 4.0]])
+
+
+def test_stare_and_vad_share_output_times_and_bounds(synthetic_stare_inputs):
+    from datetime import timedelta
+
+    from lidar_wind_toolbox.domain.calculation.time_grid import build_time_grid
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    settings = StareRetrievalSettings(
+        snr_limit=0, n_negatives=100, u_time_smooth=1, u_height_smooth=1, min_sigma2=0
+    )
+    start = datetime(2024, 7, 20, tzinfo=UTC)
+    end = start + timedelta(minutes=20)
+    result = retrieve_stare_epsilon(stare, wind, settings=settings, start=start, end=end)
+    grid = build_time_grid(stare.time.values, start, end, settings.averaging_minutes)
+
+    np.testing.assert_array_equal(result.time.values, grid.timestamps)
+    np.testing.assert_array_equal(result.time_bnds.values, grid.bounds)
+    assert result.time.attrs["units"] == "seconds since 1970-01-01 00:00:00"
+    assert result.time.attrs["bounds"] == "time_bnds"
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        (datetime(2024, 7, 20, tzinfo=UTC), datetime(2024, 7, 20, tzinfo=UTC)),
+        (datetime(2024, 7, 20, 0, 10, tzinfo=UTC), datetime(2024, 7, 20, tzinfo=UTC)),
+        (datetime(2024, 7, 20, tzinfo=UTC), datetime(2024, 7, 20, 0, 10, 1, tzinfo=UTC)),
+    ],
+)
+def test_typed_stare_rejects_invalid_window(synthetic_stare_inputs, start, end):
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    with pytest.raises(ValueError):
+        retrieve_stare_epsilon(stare, wind, settings=StareRetrievalSettings(), start=start, end=end)
+
+
+def test_inferred_stare_window_includes_sample_at_midnight(synthetic_stare_inputs):
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    midnight = stare.isel(time=[-1]).assign_coords(time=[np.datetime64("2024-07-21T00:00")])
+    stare = xr.concat([stare, midnight], dim="time")
+    settings = StareRetrievalSettings(
+        snr_limit=0, n_negatives=100, u_time_smooth=1, u_height_smooth=1, min_sigma2=0
+    )
+
+    result = retrieve_stare_epsilon(stare, wind, settings=settings)
+
+    assert result.sizes["time"] == 288
+    assert result.n_samples.values[144, 0] == 1
+
+
+def test_stare_dst_fallback_matches_equivalent_utc_window(synthetic_stare_inputs):
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    start = datetime(2024, 10, 27, 0, 50, tzinfo=UTC)
+    end = start + timedelta(minutes=20)
+    stare = stare.assign_coords(
+        time=pd.date_range(start.replace(tzinfo=None), periods=201, freq="6s")
+    )
+    wind = wind.assign_coords(
+        time=pd.date_range(
+            (start - timedelta(minutes=10)).replace(tzinfo=None), periods=4, freq="10min"
+        )
+    )
+    settings = StareRetrievalSettings(
+        snr_limit=0, n_negatives=100, u_time_smooth=1, u_height_smooth=1, min_sigma2=0
+    )
+    expected = retrieve_stare_epsilon(stare, wind, settings=settings, start=start, end=end)
+    london = ZoneInfo("Europe/London")
+    local_stare = stare.assign_coords(
+        time=pd.DatetimeIndex(stare.time.values).tz_localize("UTC").tz_convert(london)
+    )
+    local_wind = wind.assign_coords(
+        time=pd.DatetimeIndex(wind.time.values).tz_localize("UTC").tz_convert(london)
+    )
+    actual = retrieve_stare_epsilon(
+        local_stare,
+        local_wind,
+        settings=settings,
+        start=start.astimezone(london),
+        end=end.astimezone(london),
+    )
+    xr.testing.assert_identical(actual, expected)
+    np.testing.assert_array_equal(actual.time.values, [start.timestamp() + 600, end.timestamp()])
+
+
+def test_stare_quicklook_times_accept_unix_seconds():
+    from lidar_wind_toolbox.stare.quicklooks import _quicklook_times
+
+    numeric = xr.Dataset(coords={"time": [1721434200.0, 1721434800.0]})
+    expected = np.array(["2024-07-20T00:10", "2024-07-20T00:20"], dtype="datetime64[s]")
+    np.testing.assert_array_equal(
+        _quicklook_times(numeric).to_numpy().astype("datetime64[s]"), expected
+    )
+
+
+def test_stare_accepts_named_time_coordinate_on_existing_time_dimension(synthetic_stare_inputs):
+    from datetime import timedelta
+
+    from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
+
+    stare, wind = synthetic_stare_inputs
+    alias = stare.assign_coords(timestamp=("time", stare.time.values))
+    common = dict(snr_limit=0, n_negatives=100, u_time_smooth=1, u_height_smooth=1, min_sigma2=0)
+    start = datetime(2024, 7, 20, tzinfo=UTC)
+    end = start + timedelta(minutes=20)
+    expected = retrieve_stare_epsilon(
+        stare, wind, settings=StareRetrievalSettings(**common), start=start, end=end
+    )
+    actual = retrieve_stare_epsilon(
+        alias,
+        wind,
+        settings=StareRetrievalSettings(time_name="timestamp", **common),
+        start=start,
+        end=end,
+    )
+    xr.testing.assert_identical(actual, expected)

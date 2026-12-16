@@ -94,35 +94,35 @@ def _rename_timebin_dim(
     return obj
 
 
-def _bin_midpoints_as_time(bins: Iterable[pd.Timestamp]) -> xr.DataArray:
+def _bin_ends_as_time(bins: Iterable[pd.Timestamp]) -> xr.DataArray:
     bins = pd.DatetimeIndex(bins)
     return xr.DataArray(
-        bins[:-1] + (bins[1:] - bins[:-1]) / 2,
+        bins[1:],
         dims=("time",),
         name="time",
     )
 
 
-def _replace_time_bins_with_midpoints(
+def _replace_time_bins_with_ends(
     obj: xr.Dataset | xr.DataArray,
     bins: Iterable[pd.Timestamp],
     old_dim: str = "time_bins",
     new_dim: str = "time",
 ):
-    """Replace groupby_bins Interval coordinate with datetime midpoints."""
+    """Replace groupby_bins Interval coordinate with bin-end timestamps."""
     obj = _rename_timebin_dim(obj, old_dim=old_dim, new_dim=new_dim)
-    time_mid = _bin_midpoints_as_time(bins)
+    time_end = _bin_ends_as_time(bins)
 
     if new_dim not in obj.dims:
         raise ValueError(f"{new_dim!r} is not a dimension in the object.")
 
-    if obj.sizes[new_dim] != time_mid.sizes["time"]:
+    if obj.sizes[new_dim] != time_end.sizes["time"]:
         raise ValueError(
             f"Time size mismatch: object has {obj.sizes[new_dim]} bins, "
-            f"but provided bins define {time_mid.sizes['time']} intervals."
+            f"but provided bins define {time_end.sizes['time']} intervals."
         )
 
-    return obj.assign_coords({new_dim: time_mid})
+    return obj.assign_coords({new_dim: time_end})
 
 
 def _ensure_height_dim(obj: xr.Dataset | xr.DataArray, elevation_deg: float = 75.0):
@@ -169,7 +169,7 @@ def _finalize_time_height_dataset(
 
     out = xr.Dataset(cleaned)
     if "time" not in ds.coords:
-        out = out.assign_coords(time=_bin_midpoints_as_time(bins))
+        out = out.assign_coords(time=_bin_ends_as_time(bins))
     else:
         out = out.assign_coords(time=ds["time"])
     out = out.assign_coords(height=ds["height"])
@@ -441,8 +441,8 @@ def binned_autocovariances(
     bins: Iterable[pd.Timestamp],
     lags: Iterable[int],
     dim: str = "time",
-    right: bool = True,
-    include_lowest: bool = False,
+    right: bool = False,
+    include_lowest: bool = True,
 ) -> xr.DataArray:
     """Compute lagged autocovariances for each time bin."""
     grouped = da.groupby_bins(dim, bins, right=right, include_lowest=include_lowest)
@@ -555,7 +555,7 @@ def estimate_epsilon_from_vertical_stare(
 
     acov = binned_autocovariances(dv, bins=bins, lags=lags, dim=dim)
     mom = lenschow_noise_correction(acov, fit_lags=fit_lags, lag_dim="lag")
-    mom = _replace_time_bins_with_midpoints(mom, bins=bins, old_dim="time_bins", new_dim="time")
+    mom = _replace_time_bins_with_ends(mom, bins=bins, old_dim="time_bins", new_dim="time")
     mom = _ensure_height_dim(mom, elevation_deg=elevation_deg)
 
     bins = pd.DatetimeIndex(bins)

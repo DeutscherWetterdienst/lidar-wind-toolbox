@@ -63,6 +63,13 @@ def _setup_time_axis(ax):
     ax.tick_params(axis="both", which="minor", direction="in", top=True, right=True, length=5)
 
 
+def _quicklook_times(ds):
+    time = np.asarray(ds.time.data)
+    if np.issubdtype(time.dtype, np.number):
+        return pd.to_datetime(time, unit="s", origin="unix")
+    return pd.to_datetime(time)
+
+
 def _prepare_time_height(ds, max_height=None):
     ds_plot = ds
     if max_height is not None and "height" in ds_plot.coords:
@@ -495,7 +502,7 @@ def _plot_stare_single_panel(
 
 
 def quicklook_stare_epsilon(ds, date_chosen, confDict, savefig=True):
-    time_mean = pd.to_datetime(ds.time.data)
+    time_mean = _quicklook_times(ds)
     height = ds.height.data
     Z = np.array(ds.epsilon.data, dtype=float)
 
@@ -572,7 +579,7 @@ def quicklook_stare_epsilon(ds, date_chosen, confDict, savefig=True):
 
 
 def quicklook_stare_atmospheric_variance(ds, date_chosen, confDict, savefig=True):
-    time_mean = pd.to_datetime(ds.time.data)
+    time_mean = _quicklook_times(ds)
     height = ds.height.data
     Z = np.array(ds.atmospheric_variance.data, dtype=float)
 
@@ -601,7 +608,7 @@ def quicklook_stare_atmospheric_variance(ds, date_chosen, confDict, savefig=True
 
 
 def quicklook_stare_wmean(ds, date_chosen, confDict, savefig=True):
-    time_mean = pd.to_datetime(ds.time.data)
+    time_mean = _quicklook_times(ds)
     height = ds.height.data
     Z = np.array(ds.w_mean.data, dtype=float)
 
