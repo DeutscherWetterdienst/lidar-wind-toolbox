@@ -2,13 +2,12 @@
 # -*- coding: utf-8 -*-
 
 import datetime
-import re
 from pathlib import Path
 
 import numpy as np
 
 from lidar_wind_toolbox.domain.merging.level_1 import combine_lvl1_to_ds
-from lidar_wind_toolbox.readers.file_discovery import try_date
+from lidar_wind_toolbox.readers.file_discovery import sort_scan_files
 
 
 class hpl_files(object):
@@ -64,53 +63,8 @@ class hpl_files(object):
     def filelist_to_hpl_files(
         files: list[Path] | list[Path | str], inst_type: str, base_filename: str | None = None
     ) -> "hpl_files":
-        fileparts_separator = (
-            "_"  # separator between parts of filename, e.g. date and instrument id
-        )
-
-        # this routine can be entry point to the hpl_files class, therefore:
-        #   - ensure files are Path objects and not strings
-        #   - ensure files in list are unique to avoid segmentation faults
-
-        files = list(set(Path(file) for file in files))
-
-        if base_filename is not None:
-            # input checking
-            if not isinstance(base_filename, str):
-                raise ValueError("type of input argument 'base_filename' must be string or None")
-            if files[0].name[len(base_filename)] == fileparts_separator:
-                raise ValueError(
-                    "input argument 'base_filename' must also contain the tailing fileparts separator "
-                    + fileparts_separator
-                )
-            # get number of fileparts in base_filename (as fileparts_separator is last digit, empty part will be split)
-            len_basename_parts = (
-                len(base_filename.split(fileparts_separator)) - 1
-            )  # correct for final empty part
-        else:
-            len_basename_parts = None
-
-        if inst_type.lower() == "halo":
-            if base_filename is None:
-                len_basename_parts = 2
-            ind_date = slice(len_basename_parts, None)
-        elif inst_type.lower() == "windcube":
-            if base_filename is None:
-                len_basename_parts = 1
-            ind_date = slice(len_basename_parts, len_basename_parts + 2)
-        else:
-            raise ValueError(
-                "allowed values for inst_type are 'halo' and 'windcube' but found this: "
-                + inst_type
-            )
-
-        file_time = [
-            try_date("T".join(re.sub("-", "", x.stem).split(fileparts_separator)[ind_date]))
-            for x in files
-        ]
-        files_sorted = [files[idx] for idx in np.argsort(file_time).astype(int)]
-
-        return hpl_files(files_sorted, np.sort(file_time))
+        files_sorted, file_times = sort_scan_files(files, inst_type, base_filename)
+        return hpl_files(files_sorted, file_times)
 
     @staticmethod
     def combine_lvl1(

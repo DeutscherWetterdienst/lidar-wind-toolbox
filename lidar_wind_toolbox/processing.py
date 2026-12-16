@@ -10,7 +10,6 @@ from lidar_wind_toolbox.adapter.halo.reader import HaloReaderSettings, read_halo
 from lidar_wind_toolbox.adapter.windcube import read_wc_type
 from lidar_wind_toolbox.domain.models import RetrievalMethod, RetrievalParameters
 from lidar_wind_toolbox.exceptions import UnsupportedScanTypeError
-from lidar_wind_toolbox.hpl_files import hpl_files
 from lidar_wind_toolbox.metadata import add_global_metadata
 from lidar_wind_toolbox.models import (
     ProcessingContext,
@@ -18,6 +17,7 @@ from lidar_wind_toolbox.models import (
     WindCubeLevel1ReaderSettings,
     WindRetrievalSettings,
 )
+from lidar_wind_toolbox.readers.file_discovery import sort_scan_files
 from lidar_wind_toolbox.retrieval.xarray_adapter import (
     halo_scan,
     wind_result_to_xarray,
@@ -67,9 +67,9 @@ def read_windcube_scan_files(
     if not files:
         raise ValueError("files must not be empty")
 
-    files_hpl = hpl_files.filelist_to_hpl_files(files, context.instrument.system)
+    sorted_files, _ = sort_scan_files(files, context.instrument.system)
     return _combine_windcube_level1(
-        [path.read_bytes() for path in files_hpl.file_paths], context, reader_settings
+        [path.read_bytes() for path in sorted_files], context, reader_settings
     )
 
 

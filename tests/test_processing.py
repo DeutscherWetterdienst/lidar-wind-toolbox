@@ -232,16 +232,12 @@ def test_read_windcube_scan_files_uses_explicit_reader_settings(
         def read_bytes(self) -> bytes:
             return b"dummy"
 
-    class DummyFiles:
-        file_paths: list[DummyPath] = [DummyPath()]
-        pass
-
     expected_dataset = native_windcube_level1_dataset()
 
-    def fake_filelist_to_hpl_files(files: list[Path], inst_type: str) -> DummyFiles:
+    def fake_sort_scan_files(files: list[Path], inst_type: str):
         captured["files"] = files
         captured["inst_type"] = inst_type
-        return DummyFiles()
+        return [DummyPath()], []
 
     def fake_combine(
         file_contents: list[bytes],
@@ -254,8 +250,8 @@ def test_read_windcube_scan_files_uses_explicit_reader_settings(
         return expected_dataset
 
     monkeypatch.setattr(
-        "lidar_wind_toolbox.processing.hpl_files.filelist_to_hpl_files",
-        fake_filelist_to_hpl_files,
+        "lidar_wind_toolbox.processing.sort_scan_files",
+        fake_sort_scan_files,
     )
     monkeypatch.setattr(
         "lidar_wind_toolbox.processing._combine_windcube_level1",
