@@ -3,6 +3,8 @@
 **Date tested:** 2026-10-30  
 **Status:** completed observational **computational verification**, not independent scientific validation of turbulence dissipation rate.
 
+**Historical result:** this run predates the change to half-open Stare bins and end timestamps. The updated retrieval and its wind interpolation have not yet been verified against these observations.
+
 ## Inputs
 
 | Property | Stare Level 1 | VAD wind Level 2 |

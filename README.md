@@ -49,7 +49,7 @@ standalone daily runner; there is currently no Stare or NRT CLI.
 For recent measurements, see [processing a recent VAD window](docs/recent-vad.md)
 for a Python example and the differences from the legacy NRT workflow.
 
-See the [VAD time contract](docs/time-contract.md) for UTC, timezone-aware
+See the [VAD and Stare time contract](docs/time-contract.md) for UTC, timezone-aware
 bounds, bin edges, legacy offsets and timestamp units.
 
 ## Data Levels and Processing Stages

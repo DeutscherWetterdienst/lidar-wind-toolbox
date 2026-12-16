@@ -2,14 +2,14 @@
 
 This guide describes the current implementation in `lidar_wind_toolbox/stare/processing.py`, `calculation.py`, and `quicklooks.py`. It uses the provided [`stare_awi_288.conf`](../examples/stare_awi_288.conf) and the AWI S/N 288 L1 observations for **20 July 2024**. Retrievals are **experimental** and require independent scientific validation.
 
-See also [Stare code structure](stare-structure.md).
+See also [Stare code structure](stare-structure.md) and the shared [time contract](time-contract.md).
 
 ## Typed in-memory API
 
 The experimental calculation accepts datasets and does not open or write files:
 
 ```python
-from datetime import datetime
+from datetime import UTC, datetime
 
 from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
 
@@ -22,14 +22,17 @@ level2 = retrieve_stare_epsilon(
     stare_l1,  # xarray Dataset with dv and intensity
     wind_l2,   # xarray Dataset with wspeed
     settings=settings,
-    start=datetime(2024, 7, 20),
-    end=datetime(2024, 7, 21),
+    start=datetime(2024, 7, 20, tzinfo=UTC),
+    end=datetime(2024, 7, 21, tzinfo=UTC),
 )
 ```
 
-`start` and `end` specify the bin edges; if omitted, they are inferred from
-the stare timestamps. Use time bounds and datasets with the same time
-convention. `fit_lags=(1, 3)` includes both endpoints. The returned Level-2
+Explicit `start` and `end` must be timezone-aware; if omitted, they are inferred
+from the UTC days of the stare timestamps. Bins are `[start, end)` and output
+timestamps mark their ends; `time_bnds` contains the edges. In-memory output
+times and bounds are Unix seconds. The former midpoint labels and `(start, end]`
+bins have changed, and support wind is now interpolated at bin ends. The effects
+on observed products require scientific review. `fit_lags=(1, 3)` includes both endpoints. The returned Level-2
 dataset has no legacy `config` variable; file writing remains the caller's
 responsibility. Lazy input datasets may load data from their source during
 calculation. The config-based daily runner remains available as a Python function.
@@ -125,6 +128,7 @@ The daily L2 file uses the configured basename, e.g. `awi_rao_dlidST00_l2_stare_
 
 | Variable | Description |
 | --- | --- |
+| `time_bnds` | Start and end of each UTC averaging interval |
 | `epsilon` | Turbulent kinetic energy dissipation rate, m² s⁻³ |
 | `qepsilon` | Retrieval flag: 1 = good by implemented finite/threshold checks, 0 = bad |
 | `w_mean`, `w_std` | Screened mean vertical velocity; standard deviation of noise-corrected variance |
@@ -154,8 +158,8 @@ The code currently does not use `STARE_PRODUCT`/`STARE_TYPE` to dispatch retriev
 ## Verification status
 
 - **Verified against the uploaded NetCDF metadata:** variable names, shapes, instrument/stare geometry, timestamps, sampling gaps and path-prefix mismatch.
-- **Full-day observational computational test:** AWI stare L1 (8,873 profiles) and the matching *observed* VAD wind L2 (48 times, 250 heights) were processed together for 2024-07-20. A 48 × 250 retrieval grid, NetCDF output and three PNG quicklooks were produced. See [the observed-data validation report](observed-validation-20240720.md).
-- **Regression tests:** 12 tests cover command dispatch, configuration and path handling, quicklook rendering, and wind fill-flag consistency. Run `python -m pytest -q`.
+- **Historical full-day observational computational test:** AWI stare L1 (8,873 profiles) and the matching *observed* VAD wind L2 (48 times, 250 heights) were processed for 2024-07-20 before the time-contract change. A 48 × 250 retrieval grid, NetCDF output and three PNG quicklooks were produced. The updated retrieval has yet to be checked on those data. See [the observed-data validation report](observed-validation-20240720.md).
+- **Regression tests:** synthetic cases cover the time contract, retrieval, configuration and path handling, quicklooks and wind fill flags. Run `uv run pytest -q`.
 - **NetCDF backend caveat:** this environment lacks `netCDF4`, so the observed input NetCDF4 files were read with `h5py` into xarray and the resulting Level-2 dataset was written/reopened as an uncompressed SciPy NetCDF3. The standard compressed NetCDF4 CLI write path therefore remains untested here.
 
-**Still unvalidated:** physical accuracy of epsilon, including outliers, time-gap assumptions and beam-divergence convention. A warning about poorly conditioned autocovariance fits appeared in the observational run; inspect the detailed report before using the generated fields scientifically.
+**Still unvalidated:** physical accuracy of epsilon, including the effect of the changed time bins and wind interpolation, outliers, time-gap assumptions and beam-divergence convention. A warning about poorly conditioned autocovariance fits appeared in the historical observational run; inspect the detailed report before using the generated fields scientifically.

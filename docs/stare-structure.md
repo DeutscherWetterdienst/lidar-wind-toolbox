@@ -1,10 +1,10 @@
 # Experimental vertical-stare code
 
-The stare path is kept separate so it does not constrain the typed wind VAD API. Its numerical output is experimental and is not scientifically validated. See [stare processing](stare-processing.md) for input requirements and validation caveats.
+The stare path is kept separate so it does not constrain the typed wind VAD API. Its numerical output is experimental and is not scientifically validated. See [stare processing](stare-processing.md) for input requirements and validation caveats, and the shared [time contract](time-contract.md).
 
 ## Data flow
 
-`run_stare_l2_daily` selects the daily stare Level-1 and supporting wind Level-2 files, then calls `write_stare_l2_file` → `process_stare_l2_file` → `process_stare_l2_from_ds` → `lvl2_stare_epsilon`. The last function accepts two xarray datasets and produces an internal `eps_ds` with epsilon, quality flags and diagnostics. Optionally, the caller adds uncertainty fields; `stare_output_to_xarray` builds the Level-2 dataset and the writer stores that product in NetCDF. `eps_ds` is not stored as a separate nested dataset: selected fields are converted, with float32 and missing-value handling, into the output variables.
+`run_stare_l2_daily` selects the daily stare Level-1 and supporting wind Level-2 files, then calls `write_stare_l2_file` → `process_stare_l2_file` → `process_stare_l2_from_ds` → `_retrieve_stare_internal` → `lvl2_stare_epsilon`. The last function accepts two xarray datasets and produces an internal `eps_ds` with epsilon, quality flags and diagnostics. Optionally, the caller adds uncertainty fields; `stare_output_to_xarray` builds the Level-2 dataset and the writer stores that product in NetCDF. `eps_ds` is not stored as a separate nested dataset: selected fields are converted, with float32 and missing-value handling, into the output variables.
 
 ## Boundaries
 
