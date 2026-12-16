@@ -16,7 +16,7 @@ from lidar_wind_toolbox import (
     WindRetrievalSettings,
     process_vad_files,
 )
-from lidar_wind_toolbox.main_proc import write_netcdf
+from lidar_wind_toolbox.io_functions import write_dataset
 
 
 @pytest.fixture(scope="module")
@@ -95,7 +95,7 @@ def produced_level_2(tmp_path_factory: pytest.TempPathFactory) -> Path:
     )
 
     file_path = tmp_path_factory.mktemp("integration") / "level2.nc"
-    write_netcdf(level_2, file_path, {})
+    write_dataset(level_2, file_path)
     return file_path
 
 
