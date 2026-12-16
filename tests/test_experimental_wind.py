@@ -1,13 +1,22 @@
 """Numerical coverage for the wind capabilities imported from experimental."""
 
-from datetime import datetime
+from dataclasses import replace
+from datetime import UTC, datetime
 
 import numpy as np
 import pytest
 import xarray as xr
 
 from lidar_wind_toolbox.main_proc import process_dataset
-from lidar_wind_toolbox.retrieval.experimental import lvl2vad_standard, lvl2wcdbs
+from lidar_wind_toolbox.models import (
+    InstrumentMetadata,
+    ProcessingContext,
+    ProcessingWindow,
+    ProductMetadata,
+    WindCubeLevel1ReaderSettings,
+    WindRetrievalSettings,
+)
+from lidar_wind_toolbox.processing import retrieve_vad
 from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix
 
 
@@ -35,27 +44,46 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, exclude) -> None
         },
         coords={"time": times, "range": [100.0, 200.0]},
     )
-    cfg = {
-        "NUMBER_OF_DIRECTIONS": "5",
-        "NUMBER_OF_GATES": "2",
-        "RANGE_GATE_LENGTH": "50",
-        "SCAN_TYPE": "DBS",
-        "AVG_MIN": "30",
-        "AZIMUTH_OFFSET": "20",
-        "N_HORI_DIRECTIONS": "4",
-        "CNS_RANGE": "3",
-        "CNS_PERCENTAGE": "60",
-        "SNR_THRESHOLD": "0",
-        "R2_THRESHOLD": "0.95",
-        "CN_THRESHOLD": "100",
-        "N_VRAD_THRESHOLD": "4",
-        "SYSTEM_LATITUDE": "52",
-        "SYSTEM_LONGITUDE": "14",
-        "SYSTEM_ALTITUDE": "100",
-        "SYSTEM_WAVELENGTH": "1.5e-6",
-    }
-    if exclude:
-        cfg["EX_AZI"] = "110"  # Exclusions apply after the bearing correction.
+    start = datetime(2024, 7, 20, tzinfo=UTC)
+    end = datetime(2024, 7, 21, tzinfo=UTC)
+    context = ProcessingContext(
+        window=ProcessingWindow(start, end),
+        retrieval=WindRetrievalSettings(
+            number_of_directions=5,
+            averaging_minutes=30,
+            consensus_range_mps=3,
+            consensus_percentage=60,
+            snr_threshold_db=0,
+            minimum_radial_velocities=4,
+            condition_number_threshold=100,
+            r2_threshold=0.95,
+            use_experimental_retrieval=True,
+            azimuth_offset_deg=20,
+            excluded_azimuths_deg=(110,) if exclude else (),
+            horizontal_directions=4,
+        ),
+        instrument=InstrumentMetadata(
+            system=system,
+            instrument_type="test",
+            instrument_serial_number="test",
+            latitude_deg=52,
+            longitude_deg=14,
+            altitude_m=100,
+            wavelength_m=1.5e-6,
+        ),
+        product=ProductMetadata(title="test", institution="test", site_location="test"),
+        scan_type="vad",
+        processing_version="test",
+        processed_at=end,
+    )
+    reader_settings = WindCubeLevel1ReaderSettings(
+        pulse_duration_s=4e-7,
+        points_per_gate=10,
+        pulses_per_direction=3000,
+        pulse_repetition_frequency_hz=10000,
+        fft_points=1024,
+        range_gate_length=50,
+    )
     if system == "windcube":
         ds = ds.rename({"dv": "radial_wind_speed", "azi": "azimuth", "beta": "relative_beta"})
         ds["elevation"] = ("time", elevation)
@@ -63,10 +91,7 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, exclude) -> None
         ds["doppler_spectrum_width"] = (("time", "range"), np.full(radial.shape, 0.5))
         ds["range_gate_length"] = 50.0
         ds = ds.assign_coords(time=times.astype("datetime64[s]").astype(float))
-        retrieve = lvl2wcdbs
-    else:
-        retrieve = lvl2vad_standard
-    result = retrieve(ds, datetime(2024, 7, 20), datetime(2024, 7, 21), cfg)
+    result = retrieve_vad(ds, context, reader_settings=reader_settings)
     first = result.isel(time=0, height=0)
     np.testing.assert_allclose([first.u, first.v, first.w], [3, 2, 0], atol=1e-4)
     assert first.qwind == 1
@@ -78,8 +103,8 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, exclude) -> None
     assert (result.qwind.isel(time=slice(1, None)) == 0).all()
     assert (result.binary_dir.isel(time=slice(1, None)) == -999).all()
     assert (result.height_bnds[:, 1] > result.height_bnds[:, 0]).all()
-    cfg["BLINDZONE_GATES"] = "1"
-    trimmed = retrieve(ds, datetime(2024, 7, 20), datetime(2024, 7, 21), cfg)
+    trimmed_context = replace(context, retrieval=replace(context.retrieval, blindzone_gates=1))
+    trimmed = retrieve_vad(ds, trimmed_context, reader_settings=reader_settings)
     np.testing.assert_equal(trimmed.height, result.height[1:])
 
 
