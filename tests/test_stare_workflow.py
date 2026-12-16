@@ -205,6 +205,41 @@ def synthetic_stare_inputs():
     return stare, wind
 
 
+def test_stare_file_runner_uses_explicit_paths_and_settings(tmp_path, synthetic_stare_inputs):
+    from datetime import timedelta
+
+    from lidar_wind_toolbox.stare import (
+        StareRetrievalSettings,
+        retrieve_stare_epsilon,
+        run_stare_files,
+    )
+
+    stare, wind = synthetic_stare_inputs
+    stare_path = tmp_path / "stare.nc"
+    wind_path = tmp_path / "wind.nc"
+    output_path = tmp_path / "products" / "epsilon.nc"
+    stare.to_netcdf(stare_path)
+    wind.to_netcdf(wind_path)
+    settings = StareRetrievalSettings(
+        snr_limit=0, n_negatives=100, u_time_smooth=1, u_height_smooth=1, min_sigma2=0
+    )
+    start = DATE.replace(tzinfo=UTC)
+    end = start + timedelta(minutes=20)
+    expected = retrieve_stare_epsilon(stare, wind, settings=settings, start=start, end=end)
+
+    assert (
+        run_stare_files(stare_path, wind_path, output_path, settings=settings, start=start, end=end)
+        == output_path
+    )
+    with xr.open_dataset(output_path, decode_times=False) as actual:
+        np.testing.assert_allclose(actual.epsilon, expected.epsilon, equal_nan=True)
+        np.testing.assert_array_equal(actual.time, expected.time)
+        np.testing.assert_array_equal(actual.time_bnds, expected.time_bnds)
+        assert "config" not in actual
+    with pytest.raises(FileExistsError):
+        run_stare_files(stare_path, wind_path, output_path, settings=settings, overwrite=False)
+
+
 def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path, synthetic_stare_inputs):
     """Preserve the experimental numerical result across structural changes."""
     from lidar_wind_toolbox.stare.processing import lvl2_stare_epsilon, stare_output_to_xarray

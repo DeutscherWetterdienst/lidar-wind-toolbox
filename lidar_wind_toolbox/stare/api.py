@@ -1,10 +1,12 @@
 """Typed, in-memory API for experimental vertical-stare processing."""
 
 from datetime import datetime
+from pathlib import Path
 
 import xarray as xr
 
 from lidar_wind_toolbox.domain.time import normalize_utc
+from lidar_wind_toolbox.io_functions import write_dataset
 from lidar_wind_toolbox.stare.calculation import add_epsilon_uncertainty
 from lidar_wind_toolbox.stare.processing import lvl2_stare_epsilon, stare_output_to_xarray
 from lidar_wind_toolbox.stare.settings import StareRetrievalSettings
@@ -77,3 +79,22 @@ def retrieve_stare_epsilon(
         end = normalize_utc(end)
     internal = _retrieve_stare_internal(stare, wind, settings=settings, start=start, end=end)
     return stare_output_to_xarray(internal)
+
+
+def run_stare_files(
+    stare_path: Path,
+    wind_path: Path,
+    output_path: Path,
+    *,
+    settings: StareRetrievalSettings,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    overwrite: bool = True,
+) -> Path:
+    """Retrieve a Stare product from explicit input files and write it to output_path."""
+    if output_path.exists() and not overwrite:
+        raise FileExistsError(f"Output already exists: {output_path}")
+    with xr.open_dataset(stare_path) as stare, xr.open_dataset(wind_path) as wind:
+        result = retrieve_stare_epsilon(stare, wind, settings=settings, start=start, end=end)
+        write_dataset(result, output_path)
+    return output_path

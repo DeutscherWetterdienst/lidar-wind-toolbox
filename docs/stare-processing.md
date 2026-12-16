@@ -103,7 +103,24 @@ This check is deliberately independent of the epsilon computation. Both real inp
 
 ## 4. Run the retrieval
 
-The standalone daily runner still accepts the example config and writes the Level-2 NetCDF. It no longer requires the removed legacy client or command:
+For files at explicit paths, the typed runner writes a Level-2 product using the
+same settings and time contract as the in-memory API:
+
+```python
+from datetime import UTC, datetime
+from pathlib import Path
+from lidar_wind_toolbox.stare import StareRetrievalSettings, run_stare_files
+
+run_stare_files(
+    Path("stare-l1.nc"), Path("wind-l2.nc"), Path("stare-l2.nc"),
+    settings=StareRetrievalSettings(averaging_minutes=30),
+    start=datetime(2024, 7, 20, tzinfo=UTC),
+    end=datetime(2024, 7, 21, tzinfo=UTC),
+    overwrite=False,
+)
+```
+
+The legacy daily runner still accepts the example config and writes the Level-2 NetCDF. It no longer requires the removed legacy client or command:
 
 ```python
 from datetime import datetime
