@@ -2,12 +2,12 @@ import numpy as np
 import xarray as xr
 
 
-def ql_helper(ds: xr.Dataset, confDict: dict[str, str]):
+def ql_helper(ds: xr.Dataset, system: str):
     # define limits for the range of backscatter values
-    if confDict["SYSTEM"].lower() == "halo":
+    if system.lower() == "halo":
         vmin, vmax = 1e-7, 1e-4
 
-    if confDict["SYSTEM"].lower() == "windcube":
+    if system.lower() == "windcube":
         vmin, vmax = 1e-8, 1e-6
         if ("relative_beta" not in list(ds.keys())) and ("beta" not in list(ds.keys())):
             print("no backscatter data in file, plot CNR instead")

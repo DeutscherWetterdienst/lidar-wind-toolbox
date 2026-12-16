@@ -248,8 +248,7 @@ def plot_level1_backscatter_quicklook(
 
     has_beta = ("relative_beta" in dataset.variables) or ("beta" in dataset.variables)
 
-    config_dict = {"SYSTEM": system}
-    beta_max, time_mean, range_vec, elevation, vmin, vmax = ql_helper(plot_dataset, config_dict)
+    beta_max, time_mean, range_vec, elevation, vmin, vmax = ql_helper(plot_dataset, system)
 
     time_num = _to_date2num(time_mean)
     elev_val = float(np.nanmean(elevation)) if np.size(elevation) > 0 else 75.0
