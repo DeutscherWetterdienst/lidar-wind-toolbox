@@ -60,10 +60,8 @@ def read_windcube_scan_files(
             f"read_windcube_scan_files requires a WindCube context, got {context.instrument.system!r}"
         )
 
-    if context.scan_type not in ("vad", "fixed_vad"):
-        raise UnsupportedScanTypeError(
-            f"read_windcube_scan_files requires 'vad' or 'fixed_vad', got {context.scan_type!r}"
-        )
+    if context.scan_type not in ("vad", "vad_TP", "dbs", "ppi", "fixed_vad"):
+        raise UnsupportedScanTypeError(f"unsupported scan type {context.scan_type!r} for windcube")
 
     if not files:
         raise ValueError("files must not be empty")
@@ -112,11 +110,9 @@ def read_windcube_scan_files_bytes(
 
 
 def _supported_wind_scan(context: ProcessingContext) -> bool:
-    return (
-        context.scan_type == "vad"
-        or (context.instrument.system == "halo" and context.scan_type == "dbs")
-        or (context.instrument.system == "windcube" and context.scan_type == "fixed_vad")
-    )
+    if context.instrument.system == "halo":
+        return context.scan_type in ("vad", "vad_TP", "dbs")
+    return context.scan_type in ("vad", "vad_TP", "dbs", "ppi", "fixed_vad")
 
 
 def _combine_fixed_windcube_level1(

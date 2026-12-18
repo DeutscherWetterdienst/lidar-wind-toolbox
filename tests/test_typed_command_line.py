@@ -29,7 +29,8 @@ def test_load_settings_rejects_unknown_format(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("example", "scan_type"), [(HALO_EXAMPLE, "dbs"), (EXAMPLE, "fixed_vad")]
+    ("example", "scan_type"),
+    [(HALO_EXAMPLE, "dbs"), (EXAMPLE, "fixed_vad"), (EXAMPLE, "dbs"), (EXAMPLE, "ppi")],
 )
 def test_load_settings_selects_supported_scan_types(
     tmp_path: Path, example: Path, scan_type: str

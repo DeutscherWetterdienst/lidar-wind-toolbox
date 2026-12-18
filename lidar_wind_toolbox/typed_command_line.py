@@ -36,7 +36,11 @@ def load_settings(path: Path, day: date) -> tuple[ProcessingContext, WindCubeLev
     if instrument.system not in ("windcube", "halo"):
         raise ValueError("instrument.system must be 'windcube' or 'halo'")
     scan_type = settings.get("scan_type", "vad")
-    supported = {"vad", "dbs"} if instrument.system == "halo" else {"vad", "fixed_vad"}
+    supported = (
+        {"vad", "vad_TP", "dbs"}
+        if instrument.system == "halo"
+        else {"vad", "vad_TP", "dbs", "ppi", "fixed_vad"}
+    )
     if scan_type not in supported:
         raise ValueError(f"unsupported scan_type {scan_type!r} for {instrument.system}")
     context = ProcessingContext(
