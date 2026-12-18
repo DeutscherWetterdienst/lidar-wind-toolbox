@@ -2,9 +2,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import xarray as xr
 
-from lidar_wind_toolbox.adapter.halo.reader import HaloReaderSettings, read_halo, read_halo_typed
+from lidar_wind_toolbox.adapter.halo.reader import HaloReaderSettings, read_halo_typed
 from lidar_wind_toolbox.adapter.halo.streamline_parser import get_time_for_dataset
 
 
@@ -23,7 +22,7 @@ def test_timestamp_parsing_with_normalizing() -> None:
     assert parsed_time_series[2] == expected_timestamps[2]
 
 
-def test_typed_halo_reader_matches_legacy_adapter() -> None:
+def test_typed_halo_reader_reads_fixture() -> None:
     data_dir = Path(__file__).parents[2] / "data" / "streamline" / "input"
     content = sorted(data_dir.glob("*.hpl"))[0].read_bytes()
     settings = HaloReaderSettings(
@@ -37,15 +36,6 @@ def test_typed_halo_reader_matches_legacy_adapter() -> None:
         altitude_m=104,
         wavelength_m=1.552e-6,
     )
-    config = {
-        "RANGE_GATE_LENGTH": "48",
-        "PULS_DURATION": "3.84e-7",
-        "PULSES_PER_DIRECTION": "30000",
-        "PULS_REPETITION_FREQ": "10000",
-        "FFT_POINTS": "1024",
-        "SYSTEM_LATITUDE": "52.209833",
-        "SYSTEM_LONGITUDE": "14.128655",
-        "SYSTEM_ALTITUDE": "104",
-        "SYSTEM_WAVELENGTH": "1.552e-6",
-    }
-    xr.testing.assert_identical(read_halo_typed(content, settings), read_halo(content, config))
+    actual = read_halo_typed(content, settings)
+    np.testing.assert_allclose(actual.dv.values[0, :3], [-0.2675, -0.4586, -0.8791], atol=1e-5)
+    np.testing.assert_array_equal(actual.range.values[:3], [24, 72, 120])

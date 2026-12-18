@@ -33,34 +33,6 @@ def read_wc_type(file_content: bytes) -> xr.Dataset | Literal[False]:
     return ds_ind
 
 
-def read_wcsradial(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset | Literal[False]:
-    """Compatibility adapter for fixed-scan configuration dictionaries."""
-    instrument = InstrumentMetadata(
-        system="windcube",
-        instrument_type="",
-        instrument_serial_number="",
-        latitude_deg=float(confDict["SYSTEM_LATITUDE"]),
-        longitude_deg=float(confDict["SYSTEM_LONGITUDE"]),
-        altitude_m=float(confDict["SYSTEM_ALTITUDE"]),
-        wavelength_m=float(confDict["SYSTEM_WAVELENGTH"]),
-    )
-    settings = WindCubeLevel1ReaderSettings(
-        range_gate_length=float(confDict["RANGE_GATE_LENGTH"]),
-        pulse_duration_s=float(confDict["PULS_DURATION"]),
-        points_per_gate=int(confDict["NUMBER_OF_GATE_POINTS"]),
-        pulses_per_direction=int(confDict["PULSES_PER_DIRECTION"]),
-        pulse_repetition_frequency_hz=float(confDict["PULS_REPETITION_FREQ"]),
-        fft_points=int(confDict["FFT_POINTS"]),
-        focus_m=float(confDict["FOCUS"]),
-    )
-    return read_wcsradial_typed(
-        file_content,
-        instrument=instrument,
-        settings=settings,
-        overlapping_gates=bool(int(confDict.get("OVERLAPPING_GATES", "0"))),
-    )
-
-
 def read_wcsradial_typed(
     file_content: bytes,
     *,

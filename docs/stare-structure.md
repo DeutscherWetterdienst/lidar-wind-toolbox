@@ -11,7 +11,7 @@ The stare path is kept separate so it does not constrain the typed wind VAD API.
 - `lidar_wind_toolbox/stare/calculation.py`: stare screening, wind-support interpolation, autocovariance and epsilon calculations, and optional uncertainty. Within this repository these are used by stare processing and tests.
 - `lidar_wind_toolbox/stare/processing.py`: in-memory orchestration, configuration parsing, path construction, output conversion and daily file processing.
 - `lidar_wind_toolbox/stare/quicklooks.py`: stare plot and output-file generation. These functions can be separated from calculation if plots are not needed.
-- The legacy Level-1 merger still has stare-related selection. The former dispatcher, CLI and client have been removed.
+- The former config-based Level-1 merger, dispatcher, CLI and client have been removed.
 - The old `stare_calc`, `stare_proc` and `stare_ql` module names are compatibility aliases. No consumers outside this repository have been checked.
 
 The modern `retrieve_array` is a multi-beam wind-vector fit, not an epsilon algorithm. Stare needs its own calculation: it uses the temporal variability of vertical velocity together with horizontal wind from a wind Level-2 dataset. The typed settings, metadata, file I/O conventions and time-window approach can be reused, but the numerical algorithms should not be substituted for each other.

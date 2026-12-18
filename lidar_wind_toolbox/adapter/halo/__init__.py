@@ -1,5 +1,5 @@
 """Halo instrument adapters."""
 
-from lidar_wind_toolbox.adapter.halo.reader import read_halo
+from lidar_wind_toolbox.adapter.halo.reader import HaloReaderSettings, read_halo_typed
 
-__all__ = ["read_halo"]
+__all__ = ["HaloReaderSettings", "read_halo_typed"]

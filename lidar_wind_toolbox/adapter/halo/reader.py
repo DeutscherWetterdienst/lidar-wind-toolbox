@@ -29,26 +29,6 @@ class HaloReaderSettings:
     points_per_gate: int | None = None
 
 
-def read_halo(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset:
-    """Legacy configuration adapter for the Halo reader."""
-    settings = HaloReaderSettings(
-        range_gate_length=float(confDict["RANGE_GATE_LENGTH"]),
-        pulse_duration_s=float(confDict["PULS_DURATION"]),
-        pulses_per_direction=int(confDict["PULSES_PER_DIRECTION"]),
-        pulse_repetition_frequency_hz=float(confDict["PULS_REPETITION_FREQ"]),
-        fft_points=int(confDict["FFT_POINTS"]),
-        latitude_deg=float(confDict["SYSTEM_LATITUDE"]),
-        longitude_deg=float(confDict["SYSTEM_LONGITUDE"]),
-        altitude_m=float(confDict["SYSTEM_ALTITUDE"]),
-        wavelength_m=float(confDict["SYSTEM_WAVELENGTH"]),
-        overlapping_gates=bool(int(confDict.get("OVERLAPPING_GATES", "0"))),
-        points_per_gate=(
-            int(confDict["NUMBER_OF_GATE_POINTS"]) if "NUMBER_OF_GATE_POINTS" in confDict else None
-        ),
-    )
-    return read_halo_typed(file_content, settings)
-
-
 def read_halo_typed(file_content: bytes, settings: HaloReaderSettings) -> xr.Dataset:
     infile = file_content.decode("utf-8")
 

@@ -14,8 +14,8 @@ The preferred interface is the typed Python API:
 - receive Level-1 and Level-2 `xarray.Dataset` objects
 - write files only in your calling application or via the explicit helpers in `lidar_wind_toolbox.io`
 
-Some legacy config adapters remain available for direct Python callers. The former `wind-lidar-process` command
-and its client have been removed.
+The former config-based adapters, `wind-lidar-process` command and its client
+have been removed. Historical `.conf` examples are retained for reference.
 
 The experimental upstream wind and vertical-stare features are available in this
 package. See the [Experimental vertical-stare workflow](docs/experimental-vertical-stare-workflow.md)

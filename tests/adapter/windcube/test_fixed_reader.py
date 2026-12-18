@@ -3,11 +3,11 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-from lidar_wind_toolbox.adapter.windcube.reader import read_wcsradial, read_wcsradial_typed
+from lidar_wind_toolbox.adapter.windcube.reader import read_wcsradial_typed
 from lidar_wind_toolbox.models import InstrumentMetadata, WindCubeLevel1ReaderSettings
 
 
-def test_fixed_reader_accepts_typed_settings_and_preserves_legacy_result(tmp_path: Path) -> None:
+def test_fixed_reader_accepts_typed_settings(tmp_path: Path) -> None:
     root = xr.Dataset(
         {
             "sweep_group_name": ("sweep", ["sweep_1"]),
@@ -27,19 +27,6 @@ def test_fixed_reader_accepts_typed_settings_and_preserves_legacy_result(tmp_pat
         },
         coords={"time": [0.0, 6.0], "range": [25.0, 75.0]},
     )
-    cfg = {
-        "SYSTEM_LATITUDE": "52",
-        "SYSTEM_LONGITUDE": "14",
-        "SYSTEM_ALTITUDE": "100",
-        "SYSTEM_WAVELENGTH": "1.552e-6",
-        "RANGE_GATE_LENGTH": "50",
-        "PULS_DURATION": "4e-7",
-        "NUMBER_OF_GATE_POINTS": "10",
-        "PULSES_PER_DIRECTION": "3000",
-        "PULS_REPETITION_FREQ": "10000",
-        "FFT_POINTS": "1024",
-        "FOCUS": "500",
-    }
     instrument = InstrumentMetadata(
         system="windcube",
         instrument_type="test",
@@ -63,10 +50,8 @@ def test_fixed_reader_accepts_typed_settings_and_preserves_legacy_result(tmp_pat
     root.to_netcdf(path, engine="netcdf4")
     sweep.to_netcdf(path, mode="a", group="sweep_1", engine="netcdf4")
     content = path.read_bytes()
-    expected = read_wcsradial(content, cfg)
     actual = read_wcsradial_typed(content, instrument=instrument, settings=settings)
-    assert isinstance(actual, xr.Dataset) and isinstance(expected, xr.Dataset)
-    xr.testing.assert_identical(actual, expected)
+    assert isinstance(actual, xr.Dataset)
     np.testing.assert_array_equal(actual.dv, [[1, 2], [2, 3]])
     np.testing.assert_array_equal(actual.zenith, [30, 30])
     np.testing.assert_array_equal(actual.intensity, np.full((2, 2), 2.0))
