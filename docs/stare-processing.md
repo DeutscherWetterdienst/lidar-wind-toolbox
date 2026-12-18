@@ -126,18 +126,14 @@ The legacy daily runner still accepts the example config and writes the Level-2 
 from datetime import datetime
 from lidar_wind_toolbox.config import config
 from lidar_wind_toolbox.stare.processing import run_stare_l2_daily
-from lidar_wind_toolbox.stare.quicklooks import write_stare_l2_quicklooks
 
 settings = config.gen_confDict("examples/stare_awi_288.conf")
 day = datetime(2024, 7, 20)
 output_file = run_stare_l2_daily(day, settings)
-quicklooks = write_stare_l2_quicklooks(output_file, day, settings)
-print(output_file, quicklooks)
+print(output_file)
 ```
 
-For quicklooks from an existing Level-2 file, call `write_stare_l2_quicklooks` with its path, date and the plotting settings. The typed in-memory API above is an alternative when input datasets are already available.
-
-The typed quicklook API takes explicit output paths and optional display settings:
+For quicklooks from an existing Level-2 file, use explicit output paths and optional display settings:
 
 ```python
 from lidar_wind_toolbox.stare import StareQuicklookSettings, write_stare_quicklooks

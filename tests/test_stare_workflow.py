@@ -20,7 +20,6 @@ from lidar_wind_toolbox.stare.processing import (
     build_stare_l2_filename,
     build_wind_l2_filename,
 )
-from lidar_wind_toolbox.stare.quicklooks import write_stare_l2_quicklooks
 
 DATE = datetime(2024, 7, 20)
 EXAMPLE_CONF = Path(__file__).resolve().parents[1] / "examples" / "stare_awi_288.conf"
@@ -86,26 +85,17 @@ def synthetic_stare_l2(tmp_path):
     return l2_file
 
 
-def test_stare_quicklooks_use_configured_basename(tmp_path, synthetic_stare_l2):
-    cfg = {
-        "NC_STARE_L2_QL_PATH": str(tmp_path / "ql"),
-        "NC_STARE_L2_QL_BASENAME": "stare_preview_",
-        "STARE_QL_MAX_HEIGHT": "3000",
-    }
-    output = write_stare_l2_quicklooks(synthetic_stare_l2, DATE, cfg)
-    assert set(output) == {"epsilon", "atmospheric_variance", "wmean"}
-    for name, filename in output.items():
-        assert filename is not None
-        assert Path(filename).is_file()
-        assert Path(filename).stat().st_size > 1000
-        assert Path(filename).name.startswith("stare_preview_")
-        assert filename.endswith("20240720.png")
-
-
 def test_quicklooks_missing_l2_does_not_create_output_dir(tmp_path):
-    cfg = {"NC_STARE_L2_QL_PATH": str(tmp_path / "output")}
+    from lidar_wind_toolbox.stare import write_stare_quicklooks
+
     with pytest.raises(FileNotFoundError):
-        write_stare_l2_quicklooks(tmp_path / "missing.nc", DATE, cfg)
+        write_stare_quicklooks(
+            tmp_path / "missing.nc",
+            DATE.replace(tzinfo=UTC),
+            epsilon_path=tmp_path / "output" / "epsilon.png",
+            variance_path=tmp_path / "output" / "variance.png",
+            wmean_path=tmp_path / "output" / "wmean.png",
+        )
     assert not (tmp_path / "output").exists()
 
 
@@ -127,18 +117,6 @@ def test_typed_stare_quicklooks_use_explicit_paths(tmp_path, synthetic_stare_l2)
     )
     assert result == paths
     assert all(path.stat().st_size > 1000 for path in paths.values())
-
-
-def test_quicklook_prefix_fallback_preserves_legacy_naming(tmp_path):
-    from lidar_wind_toolbox.stare.quicklooks import build_stare_ql_filename
-
-    cfg = {
-        "NC_STARE_L2_QL_PATH": str(tmp_path / "ql"),
-        "NC_STARE_L2_BASENAME": "stare_",
-    }
-    assert (
-        Path(build_stare_ql_filename(cfg, DATE, "epsilon")).name == "stare_epsilon_ql_20240720.png"
-    )
 
 
 def test_wind_smoothing_provenance_flags_and_uncertainty():
@@ -558,7 +536,6 @@ def test_stare_daily_paths_and_window_use_the_same_utc_day(tmp_path):
     from datetime import timedelta, timezone
 
     from lidar_wind_toolbox.stare.processing import _get_daily_timerange
-    from lidar_wind_toolbox.stare.quicklooks import build_stare_ql_filename
 
     local_day = datetime(2024, 7, 21, 0, 30, tzinfo=timezone(timedelta(hours=2)))
     config = {
@@ -575,9 +552,6 @@ def test_stare_daily_paths_and_window_use_the_same_utc_day(tmp_path):
     assert build_wind_l2_filename(config, local_day).endswith("2024/202407/wind_20240720.nc")
     assert build_stare_l2_filename(config, local_day, create_dir=False).endswith(
         "2024/202407/l2_20240720.nc"
-    )
-    assert build_stare_ql_filename(config, local_day, "epsilon").endswith(
-        "2024/202407/ql_epsilon_20240720.png"
     )
     assert _get_daily_timerange(local_day) == (
         pd.Timestamp("2024-07-20"),

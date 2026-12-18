@@ -1,5 +1,9 @@
 # Development changelog
 
+## Stare quicklooks
+
+- Replace config-based Stare quicklook functions and filename builders with `write_stare_quicklooks`, typed display settings and explicit output paths. Existing Python callers must migrate; filenames are now chosen by the caller.
+
 ## Align Stare and VAD time conventions — 2026-12-14
 
 - Stare now bins observations as `[start, end)` and labels each bin with its end, matching VAD. Previously it used `(start, end]` and midpoint labels. Wind support is consequently interpolated at the new bin-end timestamps.

@@ -18,7 +18,6 @@ The modern `retrieve_array` is a multi-beam wind-vector fit, not an epsilon algo
 
 ## Candidates for later review
 
-- `quicklooks.py` contains commented-out plot implementations and private helpers (`_prepare_time_height`, `_plot_panel`, `_setup_time_axis`) with no active callers outside that obsolete code. Check downstream use before removing them.
 - `calc_sigma_units` and `mdiff` in `calculation.py` have no active caller elsewhere in this repository; both are publicly named and may be imported externally. Keep them until their intended use is confirmed.
 - Existing tests cover CLI dispatch, quicklooks, wind-fill flags and a synthetic epsilon/NetCDF regression. They do not establish scientific accuracy; reference observations and assumptions still need review.
 
