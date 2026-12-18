@@ -146,13 +146,11 @@ def test_retrieve_windcube_vad_returns_level2_dataset() -> None:
 
 @pytest.mark.parametrize("experimental", [False, True])
 @pytest.mark.parametrize("blindzone_gates", [0, 1])
-def test_typed_windcube_retrieval_matches_legacy_path(
+def test_typed_windcube_retrieval_recovers_known_wind(
     experimental: bool, blindzone_gates: int
 ) -> None:
     from dataclasses import replace
 
-    from lidar_wind_toolbox.main_proc import process_dataset
-    from lidar_wind_toolbox.metadata import add_global_metadata
     from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix
 
     context = make_context(blindzone_gates=blindzone_gates)
@@ -181,21 +179,14 @@ def test_typed_windcube_retrieval_matches_legacy_path(
         },
         coords={"time": 1_767_225_600.0 + np.arange(azimuth.size) * 5},
     )
-    config = _legacy_reference_config(context, number_of_gates=2, range_gate_length=None)
-    reference = process_dataset(
-        source.copy(deep=True),
-        context.window.start.replace(tzinfo=None),
-        context.window.end.replace(tzinfo=None),
-        config,
-    ).drop_vars("config")
     actual = retrieve_windcube_vad(source, context)
-    assert (actual.qwind == 1).any()
-    xr.testing.assert_equal(actual, reference)
-    reference.attrs.pop("File_Configuration")
-    reference = add_global_metadata(reference, context)
-    for key, value in reference.attrs.items():
-        if key != "history":
-            assert actual.attrs[key] == value
+    expected = np.array([3.0, 2.0, 0.0]) * (blindzone_gates + 1)
+    np.testing.assert_allclose(
+        [actual.u.values[0, 0], actual.v.values[0, 0], actual.w.values[0, 0]], expected, atol=1e-4
+    )
+    assert actual.qwind.values[0, 0] == 1
+    assert actual.attrs["processing_version"] == "0.1.0"
+    assert ("snr" in actual) is experimental
 
 
 def test_typed_retrieval_parameters_match_legacy_mapping() -> None:

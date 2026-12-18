@@ -11,7 +11,7 @@ The stare path is kept separate so it does not constrain the typed wind VAD API.
 - `lidar_wind_toolbox/stare/calculation.py`: stare screening, wind-support interpolation, autocovariance and epsilon calculations, and optional uncertainty. Within this repository these are used by stare processing and tests.
 - `lidar_wind_toolbox/stare/processing.py`: in-memory orchestration, configuration parsing, path construction, output conversion and daily file processing.
 - `lidar_wind_toolbox/stare/quicklooks.py`: stare plot and output-file generation. These functions can be separated from calculation if plots are not needed.
-- `main_proc.py` retains a legacy stare dispatch path alongside wind workflows. The legacy Level-1 merger also has stare-related selection. The former CLI and client have been removed.
+- The legacy Level-1 merger still has stare-related selection. The former dispatcher, CLI and client have been removed.
 - The old `stare_calc`, `stare_proc` and `stare_ql` module names are compatibility aliases. No consumers outside this repository have been checked.
 
 The modern `retrieve_array` is a multi-beam wind-vector fit, not an epsilon algorithm. Stare needs its own calculation: it uses the temporal variability of vertical velocity together with horizontal wind from a wind Level-2 dataset. The typed settings, metadata, file I/O conventions and time-window approach can be reused, but the numerical algorithms should not be substituted for each other.
@@ -21,4 +21,4 @@ The modern `retrieve_array` is a multi-beam wind-vector fit, not an epsilon algo
 - `calc_sigma_units` and `mdiff` in `calculation.py` have no active caller elsewhere in this repository; both are publicly named and may be imported externally. Keep them until their intended use is confirmed.
 - Existing tests cover CLI dispatch, quicklooks, wind-fill flags and a synthetic epsilon/NetCDF regression. They do not establish scientific accuracy; reference observations and assumptions still need review.
 
-The in-memory `retrieve_stare_epsilon` API accepts `StareRetrievalSettings`; `run_stare_files` adds file handling without a legacy config. The legacy `main_proc` dispatch still parses config at its boundary. Stare should not block wind-domain or CLI work.
+The in-memory `retrieve_stare_epsilon` API accepts `StareRetrievalSettings`; `run_stare_files` adds file handling without a legacy config.

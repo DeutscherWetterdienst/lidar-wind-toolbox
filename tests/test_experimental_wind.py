@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 import xarray as xr
 
-from lidar_wind_toolbox.main_proc import process_dataset
 from lidar_wind_toolbox.models import (
     InstrumentMetadata,
     ProcessingContext,
@@ -118,82 +117,3 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, scan_type, exclu
     trimmed_context = replace(context, retrieval=replace(context.retrieval, blindzone_gates=1))
     trimmed = retrieve_vad(ds, trimmed_context, reader_settings=reader_settings)
     np.testing.assert_equal(trimmed.height, result.height[1:])
-
-
-def test_general_halo_stare_processing_loads_wind_support(tmp_path, monkeypatch) -> None:
-    wind_path = tmp_path / "2024" / "202407" / "wind_20240720.nc"
-    wind_path.parent.mkdir(parents=True)
-    xr.Dataset({"wspeed": ("time", [4.0])}).to_netcdf(wind_path)
-    stare = xr.Dataset(coords={"range": [100.0]})
-    captured = []
-
-    def retrieve(ds_stare, ds_wind, date, cfg) -> xr.Dataset:
-        assert ds_stare is stare
-        captured.append(ds_wind.wspeed.item())
-        return xr.Dataset()
-
-    monkeypatch.setattr("lidar_wind_toolbox.main_proc.process_stare_l2_from_ds", retrieve)
-    cfg = {
-        "SYSTEM": "halo",
-        "SCAN_TYPE": "stare",
-        "NC_WIND_L2_PATH": str(tmp_path),
-        "NC_WIND_L2_BASENAME": "wind_",
-        **{
-            key: "test"
-            for key in [
-                "NC_TITLE",
-                "NC_INSTITUTION",
-                "NC_SITE_LOCATION",
-                "NC_SOURCE",
-                "NC_INSTRUMENT_TYPE",
-                "NC_INSTRUMENT_MODE",
-                "NC_INSTRUMENT_CONTACT",
-                "NC_CONVENTIONS",
-                "NC_DATA_POLICY",
-                "NC_HISTORY",
-                "VERSION",
-                "NC_COMMENTS",
-            ]
-        },
-    }
-    process_dataset(stare, datetime(2024, 7, 20), datetime(2024, 7, 21), cfg)
-    assert captured == [4.0]
-
-
-@pytest.mark.parametrize("experimental", [False, True])
-@pytest.mark.parametrize(
-    "system,scan_type,entry_point",
-    [
-        ("halo", "vad", "lvl2vad_standard"),
-        ("windcube", "fixed_vad", "lvl2vad_standard"),
-        ("windcube", "vad", "lvl2wcdbs"),
-    ],
-)
-def test_processing_selects_experimental_wind_only_when_enabled(
-    monkeypatch, experimental, system, scan_type, entry_point
-):
-    def fail_with_label(label):
-        def retrieve(*args):
-            raise RuntimeError(label)
-
-        return retrieve
-
-    for name in ("lvl2vad_standard", "lvl2wcdbs"):
-        monkeypatch.setattr(
-            f"lidar_wind_toolbox.main_proc.{name}", fail_with_label(f"original:{name}")
-        )
-        monkeypatch.setattr(
-            f"lidar_wind_toolbox.main_proc.experimental.{name}",
-            fail_with_label(f"experimental:{name}"),
-        )
-    cfg = {"SYSTEM": system, "SCAN_TYPE": scan_type}
-    if experimental:
-        cfg["EXPERIMENTAL_WIND_RETRIEVAL"] = "1"
-    expected = f"{'experimental' if experimental else 'original'}:{entry_point}"
-    with pytest.raises(RuntimeError, match=expected):
-        process_dataset(
-            xr.Dataset(coords={"range": [100.0]}),
-            datetime(2024, 7, 20),
-            datetime(2024, 7, 21),
-            cfg,
-        )

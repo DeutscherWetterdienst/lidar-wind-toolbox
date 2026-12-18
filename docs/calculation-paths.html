@@ -154,7 +154,7 @@
           <p>Experimental entrypoint → the same array retrieval core</p>
         </header>
         <div class="step-list">
-          <div class="step experimental"><div class="step-title">Select experimental adapter</div><div class="step-code">main_proc.py → retrieval.experimental</div><p>The configuration flag selects experimental compatibility functions. This changes the entrypoint, not the numerical algorithm currently used underneath.</p></div>
+          <div class="step experimental"><div class="step-title">Select experimental output</div><div class="step-code">retrieve_vad → retrieve_array</div><p>The typed retrieval uses the shared numerical algorithm and can include additional consensus diagnostics.</p></div>
           <div class="step input"><div class="step-title">Convert the input dataset</div><div class="step-code">experimental.lvl2vad_standard<br>or experimental.lvl2wcdbs</div><p>Choose the Halo or WindCube scan adapter and create the same typed <code>LidarScan</code> as the normal path.</p></div>
           <div class="step grid"><div class="step-title">Read parameters and make time bins</div><div class="step-code">RetrievalParameters.from_legacy_config<br>build_time_grid</div><p>Build the typed calculation settings and the time grid used by the common retrieval core.</p></div>
           <div class="step screen"><div class="step-title">Select consensus beams</div><div class="step-code">_consensus_beams → consensus</div><p>Use the current consensus selection and quality thresholds to reduce many raw rays to representative beam velocities.</p></div>
