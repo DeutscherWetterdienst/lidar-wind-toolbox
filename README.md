@@ -30,7 +30,8 @@ instrument adapter from `ProcessingContext`. The existing
 The Python API also accepts `scan_type="dbs"` for Halo data with the normalized
 one-dimensional range layout and `scan_type="fixed_vad"` for WindCube fixed
 scans. These paths are tested synthetically; verification with representative
-instrument files is still needed. The CLI selects VAD.
+instrument files is still needed. In the CLI TOML, set `scan_type` to `"dbs"`
+or `"fixed_vad"` as appropriate; it defaults to `"vad"`.
 
 For a daily WindCube VAD run, copy and adapt
 [`examples/windcube_vad.toml`](examples/windcube_vad.toml), then pass the native

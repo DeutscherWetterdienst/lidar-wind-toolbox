@@ -5,7 +5,7 @@ import tomllib
 from datetime import UTC, date, datetime
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from lidar_wind_toolbox.io_functions import write_dataset
 from lidar_wind_toolbox.models import (
@@ -13,6 +13,7 @@ from lidar_wind_toolbox.models import (
     ProcessingContext,
     ProcessingWindow,
     ProductMetadata,
+    ScanType,
     WindCubeLevel1ReaderSettings,
     WindRetrievalSettings,
 )
@@ -34,12 +35,16 @@ def load_settings(path: Path, day: date) -> tuple[ProcessingContext, WindCubeLev
     instrument = InstrumentMetadata(**settings["instrument"])
     if instrument.system not in ("windcube", "halo"):
         raise ValueError("instrument.system must be 'windcube' or 'halo'")
+    scan_type = settings.get("scan_type", "vad")
+    supported = {"vad", "dbs"} if instrument.system == "halo" else {"vad", "fixed_vad"}
+    if scan_type not in supported:
+        raise ValueError(f"unsupported scan_type {scan_type!r} for {instrument.system}")
     context = ProcessingContext(
         window=ProcessingWindow.for_utc_day(day),
         retrieval=WindRetrievalSettings(**retrieval),
         instrument=instrument,
         product=ProductMetadata(**settings["product"]),
-        scan_type="vad",
+        scan_type=cast(ScanType, scan_type),
         processing_version=processing_version,
         processed_at=datetime.now(UTC),
     )
@@ -48,7 +53,7 @@ def load_settings(path: Path, day: date) -> tuple[ProcessingContext, WindCubeLev
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        description="Process WindCube or Halo VAD files for one UTC day"
+        description="Process WindCube or Halo wind scan files for one UTC day"
     )
     parser.add_argument("--version", action="version", version=version("lidar_wind_toolbox"))
     parser.add_argument("--config", required=True, type=Path, help="versioned TOML settings")

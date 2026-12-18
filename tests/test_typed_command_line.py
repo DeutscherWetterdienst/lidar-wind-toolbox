@@ -28,6 +28,25 @@ def test_load_settings_rejects_unknown_format(tmp_path: Path) -> None:
         load_settings(config, date(2026, 10, 25))
 
 
+@pytest.mark.parametrize(
+    ("example", "scan_type"), [(HALO_EXAMPLE, "dbs"), (EXAMPLE, "fixed_vad")]
+)
+def test_load_settings_selects_supported_scan_types(
+    tmp_path: Path, example: Path, scan_type: str
+) -> None:
+    config = tmp_path / "settings.toml"
+    config.write_text(f'scan_type = "{scan_type}"\n' + example.read_text())
+    context, _ = load_settings(config, date(2026, 10, 25))
+    assert context.scan_type == scan_type
+
+
+def test_load_settings_rejects_unsupported_instrument_scan(tmp_path: Path) -> None:
+    config = tmp_path / "settings.toml"
+    config.write_text('scan_type = "fixed_vad"\n' + HALO_EXAMPLE.read_text())
+    with pytest.raises(ValueError, match="unsupported scan_type"):
+        load_settings(config, date(2026, 10, 25))
+
+
 def test_cli_processes_native_files(tmp_path: Path) -> None:
     output = tmp_path / "wind.nc"
     level1_output = tmp_path / "radial.nc"
