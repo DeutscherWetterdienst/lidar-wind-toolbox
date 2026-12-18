@@ -27,6 +27,6 @@ These cover imports/syntax, test CLI behavior, output path conventions, wind-spe
 
 ### Test data distribution
 
-On 2026-10-30 both observed inputs were processed for the full day using the science functions and in-memory HDF5 input decoding. An **uncompressed SciPy NetCDF3 output** was successfully written/reopened, and all three quicklooks were saved. That historical observed-data run did not test compressed NetCDF4; synthetic tests now cover the compressed daily-runner path. Detailed run results and warnings are in [observed-validation-20240720.md](observed-validation-20240720.md).
+On 2026-10-30 both observed inputs were processed for the full day using the science functions and in-memory HDF5 input decoding. An **uncompressed SciPy NetCDF3 output** was successfully written/reopened, and all three quicklooks were saved. That historical observed-data run did not test compressed NetCDF4; synthetic tests now cover the typed compressed file runner. Detailed run results and warnings are in [observed-validation-20240720.md](observed-validation-20240720.md).
 
 The original AWI input NetCDF files are intentionally **not committed or bundled** in the source repository. The separate optional validation-output directory contains derived *experimental*, not science-validated, files.

@@ -67,7 +67,8 @@
 </head>
 <body>
 <main>
-  <h1>Code structure and domain-driven design</h1>
+  <h1>Historical code structure and domain-driven design</h1>
+  <p><strong>Historical snapshot:</strong> this diagram describes the earlier architecture; the legacy config dispatcher and adapters have since been removed. See the README for the current APIs.</p>
   <p class="note"><strong>Historical snapshot:</strong> this diagram predates the typed VAD and Stare APIs and the removal of the legacy CLI and client. See <a href="../README.md">README</a> for current entry points.</p>
   <p class="lede">This document describes how logic is currently reached from outside the package, where technical concerns leak into the domain, and one target structure for separating application workflows, domain calculations, and instrument/file adapters.</p>
   <p class="note"><strong>Scope:</strong> the numerical retrieval core is represented as a domain black box here. The important question is which typed values enter it, which result leaves it, and where those conversions should be tested.</p>
@@ -216,7 +217,7 @@
     <li>Add domain, adapter, application, serialization, and CLI tests at their respective boundaries.</li>
   </ol>
 
-  <footer>This document reflects the current repository structure around <code>main_proc.py</code>, <code>processing.py</code>, <code>hpl2netCDF_client.py</code>, <code>hpl_files.py</code>, <code>adapter/</code>, <code>domain/</code>, and <code>retrieval/</code>.</footer>
+  <footer>This historical document reflected the repository structure around <code>main_proc.py</code>, <code>processing.py</code>, <code>hpl2netCDF_client.py</code>, <code>hpl_files.py</code>, <code>adapter/</code>, <code>domain/</code>, and <code>retrieval/</code>.</footer>
 </main>
 </body>
 </html>

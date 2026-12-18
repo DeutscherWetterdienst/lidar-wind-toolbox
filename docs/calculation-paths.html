@@ -99,7 +99,7 @@
 <main>
   <h1>Calculation paths</h1>
   <p class="lede">A code-level guide to how the Lidar Wind Toolbox turns measurements into wind products or turbulence dissipation estimates. This page is only about calculations: it does not describe the wider package architecture, file workflows, or DDD migration.</p>
-  <p class="note"><strong>How to read this:</strong> follow each column from top to bottom. Steps with the same color represent the same calculation idea, even when the input adapter or the scientific details differ. The experimental wind path is shown separately because it has a separate compatibility entrypoint, but it currently reaches the same numerical core as the standard wind paths.</p>
+  <p class="note"><strong>How to read this:</strong> follow each column from top to bottom. Steps with the same color represent the same calculation idea, even when the input adapter or the scientific details differ. The experimental wind column shows optional diagnostics from the same typed retrieval and numerical core.</p>
 
   <h2>Four calculation paths side by side</h2>
   <div class="legend" aria-label="Calculation step legend">
@@ -123,12 +123,12 @@
         </header>
         <div class="step-list">
           <div class="step input"><div class="step-title">Convert the Halo dataset</div><div class="step-code">retrieval.xarray_adapter.halo_scan</div><p>Rename the instrument fields into a typed <code>LidarScan</code>: time, azimuth, elevation, radial velocity, SNR, beta, range, and optional spectral width.</p></div>
-          <div class="step grid"><div class="step-title">Read parameters and make time bins</div><div class="step-code">RetrievalParameters.from_legacy_config<br>build_time_grid</div><p>Turn configuration values into calculation settings, then assign every measurement ray to a time interval.</p></div>
+          <div class="step grid"><div class="step-title">Read parameters and make time bins</div><div class="step-code">WindRetrievalSettings → RetrievalParameters<br>build_time_grid</div><p>Turn configuration values into calculation settings, then assign every measurement ray to a time interval.</p></div>
           <div class="step screen"><div class="step-title">Group rays into consensus beams</div><div class="step-code">_consensus_beams → consensus</div><p>Group nearby azimuths, reject weak or inconsistent radial velocities, and average the most plausible velocity cluster for each direction and height.</p></div>
           <div class="step geometry"><div class="step-title">Build the viewing geometry</div><div class="step-code">retrieval.geometry.build_Amatrix</div><p>Convert each beam’s azimuth and elevation into the coefficients that relate the unknown wind vector to the measured line-of-sight velocity.</p></div>
           <div class="step solve"><div class="step-title">Solve for u, v, and w</div><div class="step-code">np.linalg.lstsq</div><p>For every time bin and range gate, fit the three-dimensional wind vector that best explains the selected radial velocities.</p></div>
           <div class="step quality"><div class="step-title">Estimate uncertainty and quality</div><div class="step-code">covariance · r² · CN · finalize_quality</div><p>Propagate beam uncertainty, calculate fit quality and conditioning, convert the vector to speed and direction, and apply quality flags.</p></div>
-          <div class="step output"><div class="step-title">Create the Level-2 dataset</div><div class="step-code">retrieval.xarray_adapter.result_to_xarray</div><p>Expose wind components, speed, direction, uncertainties, diagnostics, coordinates, and metadata as an xarray dataset.</p></div>
+          <div class="step output"><div class="step-title">Create the Level-2 dataset</div><div class="step-code">retrieval.xarray_adapter.wind_result_to_xarray</div><p>Expose wind components, speed, direction, uncertainties, diagnostics, coordinates, and metadata as an xarray dataset.</p></div>
         </div>
       </article>
 
@@ -139,12 +139,12 @@
         </header>
         <div class="step-list">
           <div class="step input"><div class="step-title">Convert the WindCube dataset</div><div class="step-code">retrieval.xarray_adapter.windcube_scan</div><p>Translate WindCube names and units into the same typed <code>LidarScan</code> used by the domain calculation.</p></div>
-          <div class="step grid"><div class="step-title">Read parameters and make time bins</div><div class="step-code">RetrievalParameters.from_legacy_config<br>build_time_grid</div><p>Use the configured averaging interval and assign each WindCube ray to its time bin.</p></div>
+          <div class="step grid"><div class="step-title">Read parameters and make time bins</div><div class="step-code">WindRetrievalSettings → RetrievalParameters<br>build_time_grid</div><p>Use the configured averaging interval and assign each WindCube ray to its time bin.</p></div>
           <div class="step screen"><div class="step-title">Group rays into consensus beams</div><div class="step-code">_consensus_beams → consensus</div><p>Apply the same SNR, beta, velocity-range, and cluster-consensus logic used by the standard array calculation.</p></div>
           <div class="step geometry"><div class="step-title">Build the viewing geometry</div><div class="step-code">retrieval.geometry.build_Amatrix</div><p>Use the WindCube beam directions to create the equations connecting line-of-sight velocities to the three wind components.</p></div>
           <div class="step solve"><div class="step-title">Solve for u, v, and w</div><div class="step-code">domain.calculation.retrieve_array</div><p>Fit the wind vector with least squares for each time and height cell. The numerical solver is shared with standard VAD.</p></div>
           <div class="step quality"><div class="step-title">Estimate uncertainty and quality</div><div class="step-code">covariance · r² · CN · finalize_quality</div><p>Calculate fit residuals, uncertainty, condition number, speed, direction, and quality flags.</p></div>
-          <div class="step output"><div class="step-title">Create the Level-2 dataset</div><div class="step-code">retrieval.xarray_adapter.result_to_xarray</div><p>Serialize the common wind result into the standard Level-2 variables and metadata.</p></div>
+          <div class="step output"><div class="step-title">Create the Level-2 dataset</div><div class="step-code">retrieval.xarray_adapter.wind_result_to_xarray</div><p>Serialize the common wind result into the standard Level-2 variables and metadata.</p></div>
         </div>
       </article>
 
@@ -155,13 +155,13 @@
         </header>
         <div class="step-list">
           <div class="step experimental"><div class="step-title">Select experimental output</div><div class="step-code">retrieve_vad → retrieve_array</div><p>The typed retrieval uses the shared numerical algorithm and can include additional consensus diagnostics.</p></div>
-          <div class="step input"><div class="step-title">Convert the input dataset</div><div class="step-code">experimental.lvl2vad_standard<br>or experimental.lvl2wcdbs</div><p>Choose the Halo or WindCube scan adapter and create the same typed <code>LidarScan</code> as the normal path.</p></div>
-          <div class="step grid"><div class="step-title">Read parameters and make time bins</div><div class="step-code">RetrievalParameters.from_legacy_config<br>build_time_grid</div><p>Build the typed calculation settings and the time grid used by the common retrieval core.</p></div>
+          <div class="step input"><div class="step-title">Convert the input dataset</div><div class="step-code">halo_scan<br>or windcube_scan</div><p>Choose the Halo or WindCube scan adapter and create the same typed <code>LidarScan</code> as the normal path.</p></div>
+          <div class="step grid"><div class="step-title">Read parameters and make time bins</div><div class="step-code">WindRetrievalSettings → RetrievalParameters<br>build_time_grid</div><p>Build the typed calculation settings and the time grid used by the common retrieval core.</p></div>
           <div class="step screen"><div class="step-title">Select consensus beams</div><div class="step-code">_consensus_beams → consensus</div><p>Use the current consensus selection and quality thresholds to reduce many raw rays to representative beam velocities.</p></div>
           <div class="step geometry"><div class="step-title">Build the viewing geometry</div><div class="step-code">build_Amatrix</div><p>Turn beam directions into the matrix needed for a three-component wind fit.</p></div>
-          <div class="step solve"><div class="step-title">Run the shared numerical core</div><div class="step-code">domain.calculation.retrieve_array</div><p>Perform the same least-squares vector retrieval as Standard VAD or WindCube DBS, depending on the selected experimental adapter.</p></div>
-          <div class="step quality"><div class="step-title">Keep richer diagnostics in the result</div><div class="step-code">WindRetrievalResult → result_to_xarray</div><p>Retain the array result’s uncertainty, fit, component, consensus, and quality information before serialization.</p></div>
-          <div class="step output"><div class="step-title">Create the Level-2 dataset</div><div class="step-code">retrieval.xarray_adapter.result_to_xarray</div><p>Write the result using the same output adapter and variable layout as the normal wind paths.</p></div>
+          <div class="step solve"><div class="step-title">Run the shared numerical core</div><div class="step-code">domain.calculation.retrieve_array</div><p>Perform the same least-squares vector retrieval as Standard VAD or WindCube DBS, depending on the instrument.</p></div>
+          <div class="step quality"><div class="step-title">Keep richer diagnostics in the result</div><div class="step-code">WindRetrievalResult → wind_result_to_xarray</div><p>Retain the array result’s uncertainty, fit, component, consensus, and quality information before serialization.</p></div>
+          <div class="step output"><div class="step-title">Create the Level-2 dataset</div><div class="step-code">retrieval.xarray_adapter.wind_result_to_xarray</div><p>Write the result using the same output adapter and variable layout as the normal wind paths.</p></div>
         </div>
       </article>
 
@@ -190,10 +190,10 @@
     <table>
       <thead><tr><th>Aspect</th><th>Standard Halo VAD</th><th>WindCube DBS</th><th>Experimental wind</th><th>Vertical stare</th></tr></thead>
       <tbody>
-        <tr><td>Input</td><td>Halo xarray fields such as <code>dv</code>, <code>azi</code>, <code>zenith</code>, and <code>intensity</code>.</td><td>WindCube fields such as <code>radial_wind_speed</code>, <code>azimuth</code>, and <code>cnr</code>.</td><td>Halo or WindCube input selected by the experimental adapter.</td><td>Vertical Doppler velocity and SNR/intensity, plus horizontal wind support.</td></tr>
+        <tr><td>Input</td><td>Halo xarray fields such as <code>dv</code>, <code>azi</code>, <code>zenith</code>, and <code>intensity</code>.</td><td>WindCube fields such as <code>radial_wind_speed</code>, <code>azimuth</code>, and <code>cnr</code>.</td><td>Halo or WindCube input selected by the typed API.</td><td>Vertical Doppler velocity and SNR/intensity, plus horizontal wind support.</td></tr>
         <tr><td>Core operation</td><td colspan="3">Consensus beam selection, geometry matrix construction, least-squares fitting, and vector conversion in <code>retrieve_array</code>.</td><td>Autocovariance analysis and turbulence-statistics calculations in <code>stare/calculation.py</code>.</td></tr>
         <tr><td>Main output</td><td colspan="3">u, v, w, wind speed, wind direction, uncertainties, fit diagnostics, and quality flags.</td><td>Epsilon, atmospheric/noise variance, vertical-velocity mean, wind support, sample counts, and quality flags.</td></tr>
-        <tr><td>Main difference</td><td>Halo-specific normalization and standard velocity range.</td><td>WindCube-specific normalization and WindCube DBS velocity half-range.</td><td>Separate experimental compatibility boundary; same current array calculation.</td><td>No 3-D wind-vector fit; derives turbulence dissipation from vertical-stare fluctuations.</td></tr>
+        <tr><td>Main difference</td><td>Halo-specific normalization and standard velocity range.</td><td>WindCube-specific normalization and WindCube DBS velocity half-range.</td><td>Optional additional diagnostics; same array calculation.</td><td>No 3-D wind-vector fit; derives turbulence dissipation from vertical-stare fluctuations.</td></tr>
       </tbody>
     </table>
   </div>
