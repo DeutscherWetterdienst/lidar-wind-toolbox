@@ -118,6 +118,27 @@ def test_windcube_scan_accepts_range_per_gate_or_per_time(time_dependent: bool) 
     )
 
 
+@pytest.mark.parametrize("has_measurement_height", [False, True])
+def test_windcube_range_bounds_are_radial_with_or_without_measured_height(
+    has_measurement_height: bool,
+) -> None:
+    from lidar_wind_toolbox.domain.calculation.beam_geometry import calculate_height_bounds
+    from lidar_wind_toolbox.retrieval.xarray_adapter import windcube_scan
+
+    dataset = native_windcube_level1_dataset()
+    dataset["elevation"] = ("time", np.full(dataset.sizes["time"], 30.0))
+    if has_measurement_height:
+        dataset["measurement_height"] = ("gate_index", [25.0, 50.0])
+
+    scan = windcube_scan(dataset)
+    np.testing.assert_array_equal(scan.radial_range, [50.0, 100.0])
+    np.testing.assert_array_equal(scan.range_bounds, [[25.0, 75.0], [75.0, 125.0]])
+    np.testing.assert_allclose(scan.height_above_instrument, [25.0, 50.0])
+    np.testing.assert_allclose(
+        calculate_height_bounds(30.0, scan.range_bounds), [[12.5, 37.5], [37.5, 62.5]]
+    )
+
+
 def test_retrieve_windcube_vad_returns_level2_dataset() -> None:
     source = native_windcube_level1_dataset()
     original = source.copy(deep=True)

@@ -105,6 +105,9 @@ def test_level_1_to_level_2(produced_level_2: Path) -> None:
         xr.open_dataset(expected_level_2_file_path()) as reference,
     ):
         np.testing.assert_allclose(actual.height.values, reference.height.values, rtol=1e-6)
+        bounds = actual.height_bnds.values
+        assert np.all(bounds[:, 0] < actual.height.values)
+        assert np.all(actual.height.values < bounds[:, 1])
         for name in ("u", "v", "w", "wspeed", "qwind"):
             assert actual[name].dims == reference[name].dims == ("time", "height")
         assert actual.sizes["time"] > 0

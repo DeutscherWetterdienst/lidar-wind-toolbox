@@ -50,7 +50,9 @@ def windcube_scan(dataset: xr.Dataset) -> LidarScan:
     else:
         calculated_height = np.sin(np.deg2rad(np.asarray(dataset["elevation"].data)))
         height = np.nanmedian(calculated_height) * radial_range
-    range_bounds = np.column_stack((height - gate_length / 2, height + gate_length / 2))
+    # LidarScan range bounds are radial distances; the domain projects them
+    # to height once, using the scan elevation.
+    range_bounds = np.column_stack((radial_range - gate_length / 2, radial_range + gate_length / 2))
     return LidarScan(
         time=normalize_time_values(np.asarray(dataset["time"].data)),
         azimuth_angle=np.asarray(dataset["azimuth"].data),

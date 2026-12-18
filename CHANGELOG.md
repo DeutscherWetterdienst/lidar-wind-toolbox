@@ -1,5 +1,9 @@
 # Development changelog
 
+## Correct WindCube height bounds
+
+- Construct WindCube range bounds around the line-of-sight range before projecting them to height. Previously already vertical heights were projected a second time, causing many height coordinates to fall outside their bounds. Wind vectors and height coordinates are unchanged; Level-2 `height_bnds` change. The assumption that the reported radial gate length defines these bounds remains subject to scientific review.
+
 ## Restore wind quality condition-number convention
 
 - Compute the condition number from the full geometry normalized by column before selecting valid beams, matching the historical reference convention. A zero geometry column produces an infinite condition number and fails the quality threshold.
