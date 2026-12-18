@@ -115,7 +115,17 @@ from lidar_wind_toolbox.stare import StareRetrievalSettings, run_stare_files
 
 run_stare_files(
     Path("stare-l1.nc"), Path("wind-l2.nc"), Path("stare-l2.nc"),
-    settings=StareRetrievalSettings(averaging_minutes=30),
+    settings=StareRetrievalSettings(
+        averaging_minutes=30,
+        wind_support_elevation_deg=60.0,
+        n_negatives=37,
+        noise_min=1e-8,
+        noise_smooth_min=1e-8,
+        lags=(0, 1, 2, 3, 4, 5),
+        fit_lags=(1, 5),
+        beam_divergence_half_angle_rad=0.033,
+        add_epsilon_uncertainty=True,
+    ),
     start=datetime(2024, 7, 20, tzinfo=UTC),
     end=datetime(2024, 7, 21, tzinfo=UTC),
     overwrite=False,
@@ -132,7 +142,10 @@ write_stare_quicklooks(
     epsilon_path=Path("epsilon.png"),
     variance_path=Path("variance.png"),
     wmean_path=Path("wmean.png"),
-    settings=StareQuicklookSettings(max_height_m=3000),
+    settings=StareQuicklookSettings(
+        max_height_m=3000, epsilon_min=1e-7, epsilon_max=1e-1,
+        variance_min=1e-3, variance_max=1e1, wmean_abs_max=1.5,
+    ),
 )
 ```
 
