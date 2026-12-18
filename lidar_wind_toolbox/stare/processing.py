@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-import datetime as dt
-import os
-
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -25,83 +22,9 @@ from lidar_wind_toolbox.stare.calculation import (
 # -----------------------------------------------------------------------------
 
 
-def _parse_bool(confDict, key, default=False):
-    return str(confDict.get(key, int(default))).strip().lower() in {"1", "true", "yes", "y"}
-
-
-def _parse_int(confDict, key, default):
-    return int(confDict.get(key, default))
-
-
-def _parse_float(confDict, key, default):
-    return float(confDict.get(key, default))
-
-
-def _parse_str(confDict, key, default):
-    return str(confDict.get(key, default))
-
-
-def _parse_list_of_ints(confDict, key, default):
-    raw = str(confDict.get(key, default))
-    return np.array([int(x.strip()) for x in raw.split(",") if x.strip() != ""], dtype=int)
-
-
-def _parse_fit_lags(confDict, key="STARE_FIT_LAGS", default="1,3"):
-    a, b = [int(x.strip()) for x in str(confDict.get(key, default)).split(",")]
-    return slice(a, b)
-
-
-def _get_daily_timerange(date_chosen):
-    start = _normalize_bound(date_chosen).floor("D")
-    end = start + pd.Timedelta(days=1)
-    return start, end
-
-
 # -----------------------------------------------------------------------------
 # Path / filename helpers
 # -----------------------------------------------------------------------------
-
-
-def _dated_subdir(base_path: str, date_chosen: dt.datetime, *, create_dir=True) -> str:
-    year = _normalize_bound(date_chosen).strftime("%Y")
-    yearmonth = _normalize_bound(date_chosen).strftime("%Y%m")
-    outdir = os.path.join(base_path, year, yearmonth)
-    if create_dir:
-        os.makedirs(outdir, exist_ok=True)
-    return outdir
-
-
-def _infer_instrument_prefix(confDict):
-    """
-    Minimal filename prefix helper aligned with the toolbox basename style.
-    Adjust if your project already has a central basename builder.
-    """
-    system = _parse_str(confDict, "SYSTEM", "dl")
-    scan_type = _parse_str(confDict, "SCAN_TYPE", "stare")
-    sn = _parse_str(confDict, "SYSTEM_ID", _parse_str(confDict, "SYSTEM_SN", "unknown"))
-    return f"{system}_{scan_type}_{sn}"
-
-
-def build_wind_l2_filename(confDict, date_chosen):
-    """
-    Build input wind L2 filename used as support field for epsilon.
-
-    Preferred config keys:
-      NC_WIND_L2_PATH
-      NC_WIND_L2_BASENAME
-
-    Fallback:
-      NC_L2_PATH with generic basename
-    """
-    in_base = _parse_str(confDict, "NC_WIND_L2_PATH", confDict.get("NC_L2_PATH", "."))
-    basename = confDict.get("NC_WIND_L2_BASENAME", None)
-
-    if basename is None:
-        basename = _infer_instrument_prefix(confDict) + "_l2_"
-
-    indir = _dated_subdir(in_base, date_chosen, create_dir=False)
-    fname = f"{basename}{_normalize_bound(date_chosen).strftime('%Y%m%d')}.nc"
-    return os.path.join(indir, fname)
 
 
 # -----------------------------------------------------------------------------
@@ -327,54 +250,7 @@ def lvl2_stare_epsilon(
     return eps_ds
 
 
-def process_stare_l2_from_ds(ds_stare, ds_wind, date_chosen, confDict):
-    """
-    Config-driven in-memory stare processing.
-    """
-    from lidar_wind_toolbox.stare.api import _retrieve_stare_internal
-    from lidar_wind_toolbox.stare.settings import StareRetrievalSettings
-
-    date_start, date_end = _get_daily_timerange(date_chosen)
-    fit_lags = _parse_fit_lags(confDict, "STARE_FIT_LAGS", "1,3")
-    add_uncertainty = _parse_bool(confDict, "STARE_ADD_EPSILON_UNCERTAINTY", False)
-    settings = StareRetrievalSettings(
-        averaging_minutes=_parse_int(confDict, "STARE_AVG_MIN", confDict.get("AVG_MIN", 10)),
-        dv_name=_parse_str(confDict, "STARE_DV_NAME", "dv"),
-        intensity_name=_parse_str(confDict, "STARE_INTENSITY_NAME", "intensity"),
-        range_name=_parse_str(confDict, "STARE_RANGE_NAME", "range"),
-        time_name=_parse_str(confDict, "STARE_TIME_NAME", "time"),
-        wind_name=_parse_str(confDict, "STARE_WIND_NAME", "wspeed"),
-        stare_elevation_deg=_parse_float(confDict, "STARE_ELEVATION_DEG", 90.0),
-        wind_support_elevation_deg=_parse_float(
-            confDict,
-            "WIND_SUPPORT_ELEVATION_DEG",
-            _parse_float(confDict, "STARE_ELEVATION_DEG", 90.0),
-        ),
-        snr_limit=_parse_float(confDict, "STARE_SNR_LIMIT", 5.0),
-        n_negatives=_parse_int(confDict, "STARE_N_NEGATIVES", 5),
-        noise_min=_parse_float(confDict, "STARE_NOISE_MIN", 1e-12),
-        noise_smooth_min=_parse_float(confDict, "STARE_NOISE_SMOOTH_MIN", 1e-12),
-        u_min=_parse_float(confDict, "STARE_U_MIN", 0.1),
-        u_time_smooth=_parse_int(confDict, "STARE_U_TIME_SMOOTH", 6),
-        u_height_smooth=_parse_int(confDict, "STARE_U_HEIGHT_SMOOTH", 3),
-        u_use_median=_parse_bool(confDict, "STARE_U_USE_MEDIAN", True),
-        lags=tuple(_parse_list_of_ints(confDict, "STARE_LAGS", "0,1,2,3").tolist()),
-        fit_lags=(fit_lags.start, fit_lags.stop),
-        sample_spacing_seconds=_parse_float(confDict, "STARE_SAMPLE_SPACING_SECONDS", 6.0),
-        beam_divergence_half_angle_rad=_parse_float(confDict, "STARE_BEAM_DIVERGENCE_RAD", 0.0),
-        min_sigma2=_parse_float(confDict, "STARE_MIN_SIGMA2", 1e-7),
-        add_epsilon_uncertainty=add_uncertainty,
-        epsilon_min_samples=(
-            _parse_int(confDict, "STARE_EPSILON_MIN_SAMPLES", 3) if add_uncertainty else 3
-        ),
-    )
-    eps_internal = _retrieve_stare_internal(
-        ds_stare, ds_wind, settings=settings, start=date_start, end=date_end
-    )
-    return stare_output_to_xarray(eps_internal, confDict=confDict)
-
-
-def stare_output_to_xarray(eps_ds, confDict=None):
+def stare_output_to_xarray(eps_ds):
     """
     Convert internal stare dataset into final Level-2 style dataset.
     """
@@ -518,12 +394,5 @@ def stare_output_to_xarray(eps_ds, confDict=None):
             arr = out[name].values
             arr[~np.isfinite(arr)] = -999.0
             out[name].values[:] = arr
-
-    if confDict is not None:
-        configuration = ""
-        for dd in confDict:
-            if dd not in ["PROC_PATH", "NC_L1_PATH", "NC_L2_PATH", "NC_L2_QL_PATH"]:
-                configuration += dd + "=" + str(confDict[dd]) + "\n"
-        out["config"] = ([], configuration, {"standard_name": "configuration_file"})
 
     return out

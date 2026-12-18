@@ -3,6 +3,7 @@
 ## Stare file processing and quicklooks
 
 - Replace the config-based Stare daily runner with `run_stare_files`, which takes typed settings and explicit paths. Existing Python callers must migrate.
+- Remove the remaining config-based in-memory Stare adapter and `.conf` parser; supply `StareRetrievalSettings` directly. Historical configuration examples are retained for reference.
 - Replace config-based Stare quicklook functions and filename builders with `write_stare_quicklooks`, typed display settings and explicit output paths. Existing Python callers must migrate; filenames are now chosen by the caller.
 - Remove the config-based `main_proc` dispatcher and NetCDF writer. Python callers must use typed wind or Stare APIs and `write_dataset`. RHI and WindCube Stare branches previously returned empty placeholders and are not supported by the typed wind API.
 - Remove the config-based standard, WindCube and experimental retrieval adapters, including their legacy parameter and output mappings. Use `retrieve_vad` or `retrieve_array` with typed settings; fixed legacy UTC offsets must be converted to aware UTC bounds.

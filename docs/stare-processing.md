@@ -2,6 +2,8 @@
 
 This guide describes the current implementation in `lidar_wind_toolbox/stare/processing.py`, `calculation.py`, and `quicklooks.py`. It uses the provided [`stare_awi_288.conf`](../examples/stare_awi_288.conf) and the AWI S/N 288 L1 observations for **20 July 2024**. Retrievals are **experimental** and require independent scientific validation.
 
+The `.conf` file documents the historical run; the current API does not parse it. Set the corresponding `StareRetrievalSettings` values explicitly.
+
 See also [Stare code structure](stare-structure.md) and the shared [time contract](time-contract.md).
 
 ## Typed in-memory API

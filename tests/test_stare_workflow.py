@@ -4,7 +4,6 @@ These tests use small, synthetic Level-2 grids; they are not scientific validati
 """
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import matplotlib
 
@@ -14,13 +13,7 @@ import pandas as pd
 import pytest
 import xarray as xr
 
-from lidar_wind_toolbox.config import config
-from lidar_wind_toolbox.stare.processing import (
-    build_wind_l2_filename,
-)
-
 DATE = datetime(2024, 7, 20)
-EXAMPLE_CONF = Path(__file__).resolve().parents[1] / "examples" / "stare_awi_288.conf"
 
 
 def test_stare_legacy_imports_remain_compatible():
@@ -34,13 +27,6 @@ def test_stare_legacy_imports_remain_compatible():
         assert importlib.import_module(f"lidar_wind_toolbox.{old}") is importlib.import_module(
             f"lidar_wind_toolbox.stare.{new}"
         )
-
-
-def test_example_config_is_parseable_and_uses_awi_288():
-    cfg = config.gen_confDict(url=str(EXAMPLE_CONF))
-    assert cfg["NC_STARE_L1_BASENAME"] == "awi_rao_dlidST00_l1_any_v04_"
-    assert cfg["STARE_AVG_MIN"] == "30"
-    assert cfg["NC_STARE_L2_QL_BASENAME"] == "awi_rao_dlidST00_l2_stare_ql_"
 
 
 @pytest.fixture
@@ -266,45 +252,13 @@ def test_stare_epsilon_calculation_and_netcdf_roundtrip(tmp_path, synthetic_star
         )
 
 
-def test_legacy_stare_processing_produces_expected_values(synthetic_stare_inputs):
-    from lidar_wind_toolbox.stare.processing import process_stare_l2_from_ds
-
-    stare, wind = synthetic_stare_inputs
-    config = {
-        "STARE_AVG_MIN": "10",
-        "STARE_SNR_LIMIT": "0",
-        "STARE_N_NEGATIVES": "100",
-        "STARE_U_TIME_SMOOTH": "1",
-        "STARE_U_HEIGHT_SMOOTH": "1",
-        "STARE_MIN_SIGMA2": "0",
-        "STARE_ADD_EPSILON_UNCERTAINTY": "1",
-    }
-    result = process_stare_l2_from_ds(stare, wind, DATE, config)
-    assert result.sizes == {"time": 144, "height": 8, "nv": 2}
-    np.testing.assert_allclose(
-        result.epsilon.values[0, :3], [6.66358583e-5, 2.11896755e-4, 1.02167530e-5], rtol=1e-5
-    )
-    assert "epsilon_uncertainty" in result
-    assert "STARE_ADD_EPSILON_UNCERTAINTY=1" in result.config.item()
-
-
 @pytest.mark.parametrize("uncertainty", [False, True])
-def test_typed_stare_api_matches_legacy_processing(synthetic_stare_inputs, uncertainty):
+def test_typed_stare_api_produces_expected_values(synthetic_stare_inputs, uncertainty):
     from datetime import timedelta
 
     from lidar_wind_toolbox.stare import StareRetrievalSettings, retrieve_stare_epsilon
-    from lidar_wind_toolbox.stare.processing import process_stare_l2_from_ds
 
     stare, wind = synthetic_stare_inputs
-    config = {
-        "STARE_AVG_MIN": "10",
-        "STARE_SNR_LIMIT": "0",
-        "STARE_N_NEGATIVES": "100",
-        "STARE_U_TIME_SMOOTH": "1",
-        "STARE_U_HEIGHT_SMOOTH": "1",
-        "STARE_MIN_SIGMA2": "0",
-        "STARE_ADD_EPSILON_UNCERTAINTY": str(int(uncertainty)),
-    }
     settings = StareRetrievalSettings(
         snr_limit=0,
         n_negatives=100,
@@ -313,7 +267,6 @@ def test_typed_stare_api_matches_legacy_processing(synthetic_stare_inputs, uncer
         min_sigma2=0,
         add_epsilon_uncertainty=uncertainty,
     )
-    expected = process_stare_l2_from_ds(stare, wind, DATE, config).drop_vars("config")
     actual = retrieve_stare_epsilon(
         stare,
         wind,
@@ -321,83 +274,13 @@ def test_typed_stare_api_matches_legacy_processing(synthetic_stare_inputs, uncer
         start=DATE.replace(tzinfo=UTC),
         end=(DATE + timedelta(days=1)).replace(tzinfo=UTC),
     )
-    xr.testing.assert_identical(actual, expected)
+    assert actual.sizes == {"time": 144, "height": 8, "nv": 2}
+    np.testing.assert_allclose(
+        actual.epsilon.values[0, :3], [6.66358583e-5, 2.11896755e-4, 1.02167530e-5], rtol=1e-5
+    )
     assert np.isfinite(actual.epsilon.values[:2]).all()
     assert ("epsilon_uncertainty" in actual) is uncertainty
     assert "config" not in actual
-
-
-def test_legacy_stare_settings_are_parsed_at_boundary(monkeypatch):
-    from lidar_wind_toolbox.stare import StareRetrievalSettings
-    from lidar_wind_toolbox.stare.processing import process_stare_l2_from_ds
-
-    captured = {}
-    internal = xr.Dataset()
-
-    def fake_retrieve(stare, wind, *, settings, start, end):
-        captured.update(settings=settings, start=start, end=end)
-        return internal
-
-    monkeypatch.setattr("lidar_wind_toolbox.stare.api._retrieve_stare_internal", fake_retrieve)
-    monkeypatch.setattr(
-        "lidar_wind_toolbox.stare.processing.stare_output_to_xarray", lambda ds, confDict: ds
-    )
-    config = {
-        "AVG_MIN": "15",
-        "STARE_ELEVATION_DEG": "80",
-        "STARE_DV_NAME": "velocity",
-        "STARE_INTENSITY_NAME": "signal",
-        "STARE_RANGE_NAME": "distance",
-        "STARE_TIME_NAME": "timestamp",
-        "STARE_WIND_NAME": "wind",
-        "STARE_SNR_LIMIT": "2",
-        "STARE_N_NEGATIVES": "7",
-        "STARE_NOISE_MIN": "0.0001",
-        "STARE_NOISE_SMOOTH_MIN": "0.0002",
-        "STARE_U_MIN": "0.5",
-        "STARE_U_TIME_SMOOTH": "3",
-        "STARE_U_HEIGHT_SMOOTH": "2",
-        "STARE_U_USE_MEDIAN": "no",
-        "STARE_LAGS": "0,1,2,3,4,5",
-        "STARE_FIT_LAGS": "2,5",
-        "STARE_SAMPLE_SPACING_SECONDS": "4",
-        "STARE_BEAM_DIVERGENCE_RAD": "0.02",
-        "STARE_MIN_SIGMA2": "0.001",
-        "STARE_ADD_EPSILON_UNCERTAINTY": "yes",
-        "STARE_EPSILON_MIN_SAMPLES": "4",
-    }
-    assert process_stare_l2_from_ds(xr.Dataset(), xr.Dataset(), DATE, config) is internal
-    assert captured["settings"] == StareRetrievalSettings(
-        averaging_minutes=15,
-        dv_name="velocity",
-        intensity_name="signal",
-        range_name="distance",
-        time_name="timestamp",
-        wind_name="wind",
-        stare_elevation_deg=80,
-        wind_support_elevation_deg=80,
-        snr_limit=2,
-        n_negatives=7,
-        noise_min=0.0001,
-        noise_smooth_min=0.0002,
-        u_min=0.5,
-        u_time_smooth=3,
-        u_height_smooth=2,
-        u_use_median=False,
-        lags=(0, 1, 2, 3, 4, 5),
-        fit_lags=(2, 5),
-        sample_spacing_seconds=4,
-        beam_divergence_half_angle_rad=0.02,
-        min_sigma2=0.001,
-        add_epsilon_uncertainty=True,
-        epsilon_min_samples=4,
-    )
-    assert captured["start"] == pd.Timestamp("2024-07-20")
-    assert captured["end"] == pd.Timestamp("2024-07-21")
-    config.update(STARE_AVG_MIN="30", WIND_SUPPORT_ELEVATION_DEG="60")
-    process_stare_l2_from_ds(xr.Dataset(), xr.Dataset(), DATE, config)
-    assert captured["settings"].averaging_minutes == 30
-    assert captured["settings"].wind_support_elevation_deg == 60
 
 
 def test_typed_stare_api_infers_daily_bounds(synthetic_stare_inputs):
@@ -473,29 +356,6 @@ def test_typed_stare_rejects_naive_and_nonexistent_bounds(synthetic_stare_inputs
             settings=StareRetrievalSettings(),
             start=datetime(2024, 3, 31, 1, 30, tzinfo=ZoneInfo("Europe/London")),
         )
-
-
-def test_stare_daily_paths_and_window_use_the_same_utc_day(tmp_path):
-    from datetime import timedelta, timezone
-
-    from lidar_wind_toolbox.stare.processing import _get_daily_timerange
-
-    local_day = datetime(2024, 7, 21, 0, 30, tzinfo=timezone(timedelta(hours=2)))
-    config = {
-        "NC_STARE_L1_PATH": str(tmp_path / "l1"),
-        "NC_STARE_L1_BASENAME": "stare_",
-        "NC_WIND_L2_PATH": str(tmp_path / "wind"),
-        "NC_WIND_L2_BASENAME": "wind_",
-        "NC_STARE_L2_PATH": str(tmp_path / "l2"),
-        "NC_STARE_L2_BASENAME": "l2_",
-        "NC_STARE_L2_QL_PATH": str(tmp_path / "ql"),
-        "NC_STARE_L2_QL_BASENAME": "ql_",
-    }
-    assert build_wind_l2_filename(config, local_day).endswith("2024/202407/wind_20240720.nc")
-    assert _get_daily_timerange(local_day) == (
-        pd.Timestamp("2024-07-20"),
-        pd.Timestamp("2024-07-21"),
-    )
 
 
 def test_typed_stare_rejects_input_without_valid_times(synthetic_stare_inputs):
