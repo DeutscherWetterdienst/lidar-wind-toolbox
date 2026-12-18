@@ -52,7 +52,39 @@ def test_solve_gate_recovers_wind_and_uncertainty() -> None:
     assert result.speed[0, 0] == pytest.approx(5.0)
     assert result.direction[0, 0] == pytest.approx(216.86989764584402)
     assert result.r2[0, 0] == pytest.approx(1.0)
-    assert result.condition_number[0, 0] == pytest.approx(np.sqrt(2))
+    assert result.condition_number[0, 0] == pytest.approx(1.0)
+
+
+def test_condition_number_uses_full_geometry_before_missing_beam_is_removed() -> None:
+    from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix
+
+    _, _, parameters, result = make_gate_inputs()
+    azimuth = np.arange(12) * 30.0
+    geometry = build_coordinate_matrix(azimuth, np.full(12, 75.0))
+    beams = (geometry @ np.array([3.0, 4.0, 2.0]))[:, None]
+    consensus = BeamConsensusResult(
+        beams=beams,
+        uncertainties=np.full((12, 1), 0.2),
+        snr_out=np.ones((12, 1)),
+        beta_out=np.ones((12, 1)),
+        width_out=np.ones((12, 1)),
+        beam_azimuth=azimuth,
+        beam_elevation=np.full(12, 75.0),
+    )
+    valid = np.ones((12, 1), dtype=bool)
+    valid[-1] = False
+    solve_for_one_gate(consensus, 0, geometry, parameters, result, 0, valid)
+
+    np.testing.assert_allclose(result.wind[0, 0], [3.0, 4.0, 2.0], atol=1e-12)
+    assert result.condition_number[0, 0] == pytest.approx(1.1547005, abs=1e-6)
+
+
+def test_condition_number_rejects_zero_geometry_column() -> None:
+    consensus, geometry, parameters, result = make_gate_inputs()
+    geometry[:, 2] = 0
+    solve_for_one_gate(consensus, 0, geometry, parameters, result, 0, np.isfinite(consensus.beams))
+
+    assert np.isinf(result.condition_number[0, 0])
 
 
 def test_solve_gate_requires_at_least_three_valid_beams() -> None:

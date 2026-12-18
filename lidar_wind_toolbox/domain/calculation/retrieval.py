@@ -130,7 +130,14 @@ def solve_for_one_gate(
     estimate, uncertainties = solve_retrieval(matrix, values, consensus_uncertainties)
 
     current_r2 = calculate_r2(estimate, matrix, values)
-    current_condition_number = estimate_condition_number(matrix)
+    # Historical quality thresholds apply to column-normalized full geometry.
+    # Normalize before selecting gate-specific beams, as missing beams must not
+    # change the scale used for the remaining directions.
+    norms = np.linalg.norm(geometry, axis=0)
+    if not np.all(np.isfinite(norms)) or np.any(norms == 0):
+        current_condition_number = np.inf
+    else:
+        current_condition_number = estimate_condition_number((geometry / norms)[good])
     current_speed, current_speed_uncertainty = tuple(uvw_2_spd(estimate, uncertainties).values())
     current_direction, current_direction_uncertainty = tuple(
         uvw_2_dir(estimate, uncertainties).values()

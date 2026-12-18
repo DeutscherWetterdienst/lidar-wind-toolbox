@@ -15,8 +15,8 @@ def test_raw_and_column_normalized_geometry_have_different_condition_numbers(
     geometry = build_coordinate_matrix(azimuth, np.full(directions, 75.0))
     scaled = geometry / np.linalg.norm(geometry, axis=0)
 
-    # The current retrieval uses the raw matrix; historical products use
-    # column norms of the full geometry before masking missing beams.
+    # The retrieval and historical products use column norms of the full
+    # geometry before masking missing beams.
     assert estimate_condition_number(geometry) == pytest.approx(5.27791, abs=1e-4)
     assert estimate_condition_number(scaled) == pytest.approx(1.0, abs=1e-6)
 
