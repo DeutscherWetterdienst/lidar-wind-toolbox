@@ -4,7 +4,7 @@
 
 A supplied real-world example is the AWI Halo Stream Line XR+ stare dataset for **2024-07-20** (instrument S/N 288, 8,873 profiles × 250 range gates). The repository-ready configuration is in [`examples/stare_awi_288.conf`](../examples/stare_awi_288.conf), and detailed setup, input checks, outputs, and caveats are documented in **[`docs/stare-processing.md`](stare-processing.md)**.
 
-After preparing both inputs, use the typed in-memory API or call the standalone config-based `run_stare_l2_daily` function. Optional quicklooks can be generated separately. See [stare processing](stare-processing.md#4-run-the-retrieval) for runnable examples; the former `wind-lidar-process` command and client have been removed.
+After preparing both inputs, use the typed in-memory API or call `run_stare_files` with typed settings and explicit paths. Optional quicklooks can be generated separately. See [stare processing](stare-processing.md#4-run-the-retrieval) for runnable examples; the former `wind-lidar-process` command and client have been removed.
 
 The wind and stare paths are independent. The standard and experimental wind entry points share the same numerical retrieval core. Some legacy adapters still accept the following configuration keys:
 

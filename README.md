@@ -14,8 +14,7 @@ The preferred interface is the typed Python API:
 - receive Level-1 and Level-2 `xarray.Dataset` objects
 - write files only in your calling application or via the explicit helpers in `lidar_wind_toolbox.io`
 
-Some legacy config adapters remain available for direct Python callers, including
-the experimental stare daily runner. The former `wind-lidar-process` command
+Some legacy config adapters remain available for direct Python callers. The former `wind-lidar-process` command
 and its client have been removed.
 
 The experimental upstream wind and vertical-stare features are available in this
@@ -49,7 +48,7 @@ The TOML file declares `format_version = 1` and a product `processing_version`.
 The date denotes a UTC day; `--level1-output` is optional. Use
 `wind-lidar-vad --version` for the installed software version. This command
 covers WindCube and Halo VAD. Stare is available through its Python API and
-standalone daily runner; there is currently no Stare or NRT CLI.
+typed file runner; there is currently no Stare or NRT CLI.
 
 For recent measurements, see [processing a recent VAD window](docs/recent-vad.md)
 for a Python example and the differences from the legacy NRT workflow.

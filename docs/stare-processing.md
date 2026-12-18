@@ -35,7 +35,7 @@ bins have changed, and support wind is now interpolated at bin ends. The effects
 on observed products require scientific review. `fit_lags=(1, 3)` includes both endpoints. The returned Level-2
 dataset has no legacy `config` variable; file writing remains the caller's
 responsibility. Lazy input datasets may load data from their source during
-calculation. The config-based daily runner remains available as a Python function.
+calculation.
 
 ## 1. Inputs verified from the supplied AWI L1 file
 
@@ -57,7 +57,7 @@ The intensity metadata specifies `intensity = SNR + 1`; the implementation const
 
 ## 2. Required files and directory layout
 
-The daily driver appends `YYYY/YYYYMM/` to each configured path and `YYYYMMDD.nc` to each configured basename. Run from the repository root if using the relative directories in the example config:
+The following is the historical example layout. The typed file runner takes each input and output path explicitly:
 
 ```text
 data/awi_288/
@@ -120,19 +120,6 @@ run_stare_files(
 )
 ```
 
-The legacy daily runner still accepts the example config and writes the Level-2 NetCDF. It no longer requires the removed legacy client or command:
-
-```python
-from datetime import datetime
-from lidar_wind_toolbox.config import config
-from lidar_wind_toolbox.stare.processing import run_stare_l2_daily
-
-settings = config.gen_confDict("examples/stare_awi_288.conf")
-day = datetime(2024, 7, 20)
-output_file = run_stare_l2_daily(day, settings)
-print(output_file)
-```
-
 For quicklooks from an existing Level-2 file, use explicit output paths and optional display settings:
 
 ```python
@@ -151,7 +138,7 @@ The processor screens line-of-sight velocity using the intensity-derived signal,
 
 ## 5. Outputs
 
-The daily L2 file uses the configured basename, e.g. `awi_rao_dlidST00_l2_stare_v00_20240720.nc`, and contains time/height grids with:
+The L2 file uses the caller's chosen path and contains time/height grids with:
 
 | Variable | Description |
 | --- | --- |

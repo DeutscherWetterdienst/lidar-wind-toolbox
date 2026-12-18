@@ -1,7 +1,8 @@
 # Development changelog
 
-## Stare quicklooks
+## Stare file processing and quicklooks
 
+- Replace the config-based Stare daily runner with `run_stare_files`, which takes typed settings and explicit paths. Existing Python callers must migrate.
 - Replace config-based Stare quicklook functions and filename builders with `write_stare_quicklooks`, typed display settings and explicit output paths. Existing Python callers must migrate; filenames are now chosen by the caller.
 
 ## Align Stare and VAD time conventions — 2026-12-14

@@ -82,50 +82,6 @@ def _infer_instrument_prefix(confDict):
     return f"{system}_{scan_type}_{sn}"
 
 
-def build_stare_l2_filename(confDict, date_chosen, *, create_dir=True):
-    """
-    Build final stare L2 filename.
-
-    Preferred config keys:
-      NC_STARE_L2_PATH
-      NC_STARE_L2_BASENAME
-
-    Fallback:
-      NC_L2_PATH with generic basename
-    """
-    out_base = _parse_str(confDict, "NC_STARE_L2_PATH", confDict.get("NC_L2_PATH", "."))
-    basename = confDict.get("NC_STARE_L2_BASENAME", None)
-
-    if basename is None:
-        basename = _infer_instrument_prefix(confDict) + "_l2_stare_"
-
-    outdir = _dated_subdir(out_base, date_chosen, create_dir=create_dir)
-    fname = f"{basename}{_normalize_bound(date_chosen).strftime('%Y%m%d')}.nc"
-    return os.path.join(outdir, fname)
-
-
-def build_stare_l1_filename(confDict, date_chosen):
-    """
-    Build input stare L1 filename.
-
-    Preferred config keys:
-      NC_STARE_L1_PATH
-      NC_STARE_L1_BASENAME
-
-    Fallback:
-      NC_L1_PATH with generic basename
-    """
-    in_base = _parse_str(confDict, "NC_STARE_L1_PATH", confDict.get("NC_L1_PATH", "."))
-    basename = confDict.get("NC_STARE_L1_BASENAME", None)
-
-    if basename is None:
-        basename = _infer_instrument_prefix(confDict) + "_l1_stare_"
-
-    indir = _dated_subdir(in_base, date_chosen, create_dir=False)
-    fname = f"{basename}{_normalize_bound(date_chosen).strftime('%Y%m%d')}.nc"
-    return os.path.join(indir, fname)
-
-
 def build_wind_l2_filename(confDict, date_chosen):
     """
     Build input wind L2 filename used as support field for epsilon.
@@ -416,63 +372,6 @@ def process_stare_l2_from_ds(ds_stare, ds_wind, date_chosen, confDict):
         ds_stare, ds_wind, settings=settings, start=date_start, end=date_end
     )
     return stare_output_to_xarray(eps_internal, confDict=confDict)
-
-
-def process_stare_l2_file(stare_l1_file, wind_l2_file, date_chosen, confDict):
-    """
-    File-based stare processing.
-    """
-    ds_stare = xr.open_dataset(stare_l1_file)
-    ds_wind = xr.open_dataset(wind_l2_file)
-    try:
-        ds_out = process_stare_l2_from_ds(ds_stare, ds_wind, date_chosen, confDict)
-    finally:
-        ds_stare.close()
-        ds_wind.close()
-    return ds_out
-
-
-def write_stare_l2_file(stare_l1_file, wind_l2_file, date_chosen, confDict, overwrite=True):
-    """
-    Run stare L2 processing and write output netCDF.
-    """
-    outfile = build_stare_l2_filename(confDict, date_chosen)
-
-    if os.path.exists(outfile) and not overwrite:
-        return outfile
-
-    ds_out = process_stare_l2_file(stare_l1_file, wind_l2_file, date_chosen, confDict)
-    encoding = {var: {"zlib": True, "complevel": 1} for var in ds_out.data_vars}
-    ds_out.to_netcdf(outfile, encoding=encoding)
-    return outfile
-
-
-def run_stare_l2_daily(date_chosen, confDict, overwrite=True):
-    """
-    High-level daily driver aligned with wind_proc-style config usage.
-    """
-    if "NC_WIND_L2_PATH" not in confDict:
-        raise KeyError("Missing required config key: NC_WIND_L2_PATH")
-    if "NC_STARE_L1_PATH" not in confDict:
-        raise KeyError("Missing required config key: NC_STARE_L1_PATH")
-    if "NC_STARE_L2_PATH" not in confDict:
-        raise KeyError("Missing required config key: NC_STARE_L2_PATH")
-
-    stare_l1_file = build_stare_l1_filename(confDict, date_chosen)
-    wind_l2_file = build_wind_l2_filename(confDict, date_chosen)
-
-    if not os.path.isfile(stare_l1_file):
-        raise FileNotFoundError(f"Missing stare L1 input file: {stare_l1_file}")
-    if not os.path.isfile(wind_l2_file):
-        raise FileNotFoundError(f"Missing wind L2 input file: {wind_l2_file}")
-
-    return write_stare_l2_file(
-        stare_l1_file=stare_l1_file,
-        wind_l2_file=wind_l2_file,
-        date_chosen=date_chosen,
-        confDict=confDict,
-        overwrite=overwrite,
-    )
 
 
 def stare_output_to_xarray(eps_ds, confDict=None):

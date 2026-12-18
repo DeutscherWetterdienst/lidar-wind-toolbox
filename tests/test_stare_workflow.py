@@ -16,8 +16,6 @@ import xarray as xr
 
 from lidar_wind_toolbox.config import config
 from lidar_wind_toolbox.stare.processing import (
-    build_stare_l1_filename,
-    build_stare_l2_filename,
     build_wind_l2_filename,
 )
 
@@ -43,25 +41,6 @@ def test_example_config_is_parseable_and_uses_awi_288():
     assert cfg["NC_STARE_L1_BASENAME"] == "awi_rao_dlidST00_l1_any_v04_"
     assert cfg["STARE_AVG_MIN"] == "30"
     assert cfg["NC_STARE_L2_QL_BASENAME"] == "awi_rao_dlidST00_l2_stare_ql_"
-
-
-def test_daily_filename_builders_do_not_create_input_directories(tmp_path):
-    cfg = {
-        "NC_STARE_L1_PATH": str(tmp_path / "stare_input"),
-        "NC_STARE_L1_BASENAME": "stare_",
-        "NC_WIND_L2_PATH": str(tmp_path / "wind_input"),
-        "NC_WIND_L2_BASENAME": "wind_",
-        "NC_STARE_L2_PATH": str(tmp_path / "output"),
-        "NC_STARE_L2_BASENAME": "l2_",
-    }
-    assert build_stare_l1_filename(cfg, DATE).endswith("stare_20240720.nc")
-    assert build_wind_l2_filename(cfg, DATE).endswith("wind_20240720.nc")
-    assert not (tmp_path / "stare_input").exists()
-    assert not (tmp_path / "wind_input").exists()
-    assert build_stare_l2_filename(cfg, DATE, create_dir=False).endswith("l2_20240720.nc")
-    assert not (tmp_path / "output").exists()
-    build_stare_l2_filename(cfg, DATE)
-    assert (tmp_path / "output" / "2024" / "202407").is_dir()
 
 
 @pytest.fixture
@@ -441,42 +420,6 @@ def test_typed_stare_api_infers_daily_bounds(synthetic_stare_inputs):
     xr.testing.assert_identical(inferred, explicit)
 
 
-def test_daily_stare_runner_works_without_client(tmp_path, synthetic_stare_inputs):
-    from lidar_wind_toolbox.stare.processing import run_stare_l2_daily
-
-    stare, wind = synthetic_stare_inputs
-    config = {
-        "NC_STARE_L1_PATH": str(tmp_path / "stare"),
-        "NC_STARE_L1_BASENAME": "stare_",
-        "NC_WIND_L2_PATH": str(tmp_path / "wind"),
-        "NC_WIND_L2_BASENAME": "wind_",
-        "NC_STARE_L2_PATH": str(tmp_path / "output"),
-        "NC_STARE_L2_BASENAME": "l2_",
-        "STARE_AVG_MIN": "10",
-        "STARE_SNR_LIMIT": "0",
-        "STARE_N_NEGATIVES": "100",
-        "STARE_U_TIME_SMOOTH": "1",
-        "STARE_U_HEIGHT_SMOOTH": "1",
-        "STARE_MIN_SIGMA2": "0",
-    }
-    stare_file = Path(build_stare_l1_filename(config, DATE))
-    wind_file = Path(build_wind_l2_filename(config, DATE))
-    stare_file.parent.mkdir(parents=True)
-    wind_file.parent.mkdir(parents=True)
-    stare.to_netcdf(stare_file)
-    wind.to_netcdf(wind_file)
-
-    output_path = Path(run_stare_l2_daily(DATE, config))
-    with xr.open_dataset(output_path) as result:
-        assert result.sizes == {"time": 144, "height": 8, "nv": 2}
-        np.testing.assert_allclose(
-            result.epsilon.values[0, :3],
-            [6.66358583e-5, 2.11896755e-4, 1.02167530e-5],
-            rtol=1e-5,
-        )
-        assert "config" in result
-
-
 @pytest.mark.parametrize("encoding", ["aware", "unix_seconds"])
 def test_typed_stare_normalizes_input_times_and_bounds(synthetic_stare_inputs, encoding):
     from datetime import timedelta, timezone
@@ -548,11 +491,7 @@ def test_stare_daily_paths_and_window_use_the_same_utc_day(tmp_path):
         "NC_STARE_L2_QL_PATH": str(tmp_path / "ql"),
         "NC_STARE_L2_QL_BASENAME": "ql_",
     }
-    assert build_stare_l1_filename(config, local_day).endswith("2024/202407/stare_20240720.nc")
     assert build_wind_l2_filename(config, local_day).endswith("2024/202407/wind_20240720.nc")
-    assert build_stare_l2_filename(config, local_day, create_dir=False).endswith(
-        "2024/202407/l2_20240720.nc"
-    )
     assert _get_daily_timerange(local_day) == (
         pd.Timestamp("2024-07-20"),
         pd.Timestamp("2024-07-21"),
