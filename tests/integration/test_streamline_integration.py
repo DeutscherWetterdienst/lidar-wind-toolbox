@@ -130,6 +130,20 @@ def test_assert_dataset_content(produced_level_2: Path) -> None:
             np.testing.assert_allclose(observed[valid], expected[valid], rtol=1e-6, atol=1e-5)
 
 
+def test_quality_flags_and_condition_numbers_match_reference(produced_level_2: Path) -> None:
+    with (
+        xr.open_dataset(produced_level_2) as actual,
+        xr.open_dataset(expected_level_2_file_path()) as source,
+    ):
+        reference = source.sel(time=actual.time, method="nearest", tolerance=np.timedelta64(5, "m"))
+        assert np.unique(reference.time.values).size == actual.sizes["time"]
+        np.testing.assert_allclose(actual.height, reference.height, rtol=1e-6)
+        np.testing.assert_array_equal(actual.qwind.values, reference.qwind.values)
+        valid = np.isfinite(reference.cn.values)
+        assert valid.any()
+        np.testing.assert_allclose(actual.cn.values[valid], reference.cn.values[valid], atol=1e-6)
+
+
 def read_test_level_1_files() -> list[bytes]:
     file_path = Path(__file__).parent.parent / "data" / "streamline" / "input"
     filenames = os.listdir(file_path)
