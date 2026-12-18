@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -39,3 +40,29 @@ def test_typed_halo_reader_reads_fixture() -> None:
     actual = read_halo_typed(content, settings)
     np.testing.assert_allclose(actual.dv.values[0, :3], [-0.2675, -0.4586, -0.8791], atol=1e-5)
     np.testing.assert_array_equal(actual.range.values[:3], [24, 72, 120])
+
+
+def test_halo_overlapping_gate_index_convention() -> None:
+    """Exercise the documented one-sample step using HPL gate indices."""
+    data_dir = Path(__file__).parents[2] / "data" / "streamline" / "input"
+    content = sorted(data_dir.glob("*.hpl"))[0].read_bytes()
+    settings = HaloReaderSettings(
+        range_gate_length=48,
+        pulse_duration_s=3.84e-7,
+        pulses_per_direction=30000,
+        pulse_repetition_frequency_hz=10000,
+        fft_points=1024,
+        latitude_deg=52.209833,
+        longitude_deg=14.128655,
+        altitude_m=104,
+        wavelength_m=1.552e-6,
+        points_per_gate=16,
+    )
+    ordinary = read_halo_typed(content, settings)
+    overlapping = read_halo_typed(content, replace(settings, overlapping_gates=True))
+
+    np.testing.assert_array_equal(ordinary.range.values[:3], [24, 72, 120])
+    np.testing.assert_array_equal(overlapping.range.values[:3], [24, 27, 30])
+    ordinary_width = np.diff(ordinary.range_bnds.values[:3], axis=1)
+    overlapping_width = np.diff(overlapping.range_bnds.values[:3], axis=1)
+    np.testing.assert_allclose(overlapping_width, ordinary_width, rtol=1e-6)
