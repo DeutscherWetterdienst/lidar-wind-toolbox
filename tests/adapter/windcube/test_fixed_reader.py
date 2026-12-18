@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from pathlib import Path
 
 import numpy as np
 import xarray as xr
@@ -7,7 +7,7 @@ from lidar_wind_toolbox.adapter.windcube.reader import read_wcsradial, read_wcsr
 from lidar_wind_toolbox.models import InstrumentMetadata, WindCubeLevel1ReaderSettings
 
 
-def test_fixed_reader_accepts_typed_settings_and_preserves_legacy_result() -> None:
+def test_fixed_reader_accepts_typed_settings_and_preserves_legacy_result(tmp_path: Path) -> None:
     root = xr.Dataset(
         {
             "sweep_group_name": ("sweep", ["sweep_1"]),
@@ -59,14 +59,12 @@ def test_fixed_reader_accepts_typed_settings_and_preserves_legacy_result() -> No
         focus_m=500,
     )
 
-    def open_dataset(*args, **kwargs):
-        return sweep if kwargs.get("group") else root
-
-    with patch(
-        "lidar_wind_toolbox.adapter.windcube.reader.xr.open_dataset", side_effect=open_dataset
-    ):
-        expected = read_wcsradial(b"synthetic", cfg)
-        actual = read_wcsradial_typed(b"synthetic", instrument=instrument, settings=settings)
+    path = tmp_path / "fixed-scan.nc"
+    root.to_netcdf(path, engine="netcdf4")
+    sweep.to_netcdf(path, mode="a", group="sweep_1", engine="netcdf4")
+    content = path.read_bytes()
+    expected = read_wcsradial(content, cfg)
+    actual = read_wcsradial_typed(content, instrument=instrument, settings=settings)
     assert isinstance(actual, xr.Dataset) and isinstance(expected, xr.Dataset)
     xr.testing.assert_identical(actual, expected)
     np.testing.assert_array_equal(actual.dv, [[1, 2], [2, 3]])
