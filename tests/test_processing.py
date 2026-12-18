@@ -189,10 +189,9 @@ def test_typed_windcube_retrieval_recovers_known_wind(
     assert ("snr" in actual) is experimental
 
 
-def test_typed_retrieval_parameters_match_legacy_mapping() -> None:
+def test_typed_retrieval_parameters_preserve_settings() -> None:
     from dataclasses import replace
 
-    from lidar_wind_toolbox.domain.models import RetrievalParameters
     from lidar_wind_toolbox.processing import _retrieval_parameters_from_settings
 
     context = make_context(blindzone_gates=1)
@@ -208,10 +207,14 @@ def test_typed_retrieval_parameters_match_legacy_mapping() -> None:
             vertical_snr_threshold_db=-10,
         ),
     )
-    legacy = _legacy_reference_config(context, number_of_gates=2, range_gate_length=None)
-    assert _retrieval_parameters_from_settings(context.retrieval) == (
-        RetrievalParameters.from_legacy_config(legacy, gates=2)
-    )
+    parameters = _retrieval_parameters_from_settings(context.retrieval)
+    assert parameters.azimuth_offset_degree == 20
+    assert parameters.excluded_azimuths_degree == (10, 20)
+    assert parameters.horizontal_directions == 4
+    assert parameters.vertical_consensus_range_mps == 1.2
+    assert parameters.vertical_consensus_percentage == 40
+    assert parameters.vertical_snr_threshold_db == -10
+    assert parameters.blindzone_gates == 1
 
 
 def test_read_windcube_scan_files_uses_explicit_reader_settings(
@@ -468,70 +471,6 @@ def test_typed_retrieval_uses_original_by_default(experimental: bool) -> None:
     result = retrieve_windcube_vad(native_windcube_level1_dataset(), context)
     for name in ("snr", "snr_min", "snr_max"):
         assert (name in result) is experimental
-
-
-def _legacy_reference_config(
-    context: ProcessingContext,
-    *,
-    number_of_gates: int,
-    range_gate_length: int | None,
-) -> dict[str, str]:
-    """Recreate the former translation for comparison with legacy retrieval."""
-
-    def _fmt(val: float | int) -> str:
-        if isinstance(val, float) and val.is_integer():
-            return str(int(val))
-        return str(val)
-
-    return {
-        "SYSTEM": context.instrument.system,
-        "SYSTEM_ID": context.instrument.instrument_serial_number,
-        "SYSTEM_LATITUDE": str(context.instrument.latitude_deg),
-        "SYSTEM_LONGITUDE": str(context.instrument.longitude_deg),
-        "SYSTEM_ALTITUDE": str(context.instrument.altitude_m),
-        "SYSTEM_WAVELENGTH": str(context.instrument.wavelength_m),
-        "SCAN_TYPE": context.scan_type,
-        "NUMBER_OF_DIRECTIONS": str(context.retrieval.number_of_directions),
-        "NUMBER_OF_GATES": str(number_of_gates),
-        "AVG_MIN": str(context.retrieval.averaging_minutes),
-        "CN_THRESHOLD": _fmt(context.retrieval.condition_number_threshold),
-        "CNS_RANGE": _fmt(context.retrieval.consensus_range_mps),
-        "CNS_PERCENTAGE": _fmt(context.retrieval.consensus_percentage),
-        "RANGE_GATE_LENGTH": str(range_gate_length),
-        "SNR_THRESHOLD": _fmt(context.retrieval.snr_threshold_db),
-        "N_VRAD_THRESHOLD": str(context.retrieval.minimum_radial_velocities),
-        "R2_THRESHOLD": str(context.retrieval.r2_threshold),
-        "BLINDZONE_GATES": str(context.retrieval.blindzone_gates),
-        "EXPERIMENTAL_WIND_RETRIEVAL": str(int(context.retrieval.use_experimental_retrieval)),
-        "AZIMUTH_OFFSET": str(context.retrieval.azimuth_offset_deg),
-        "EX_AZI": ",".join(str(value) for value in context.retrieval.excluded_azimuths_deg),
-        **(
-            {"N_HORI_DIRECTIONS": str(context.retrieval.horizontal_directions)}
-            if context.retrieval.horizontal_directions is not None
-            else {}
-        ),
-        "CNS_RANGE_VERTICAL": _fmt(context.retrieval.vertical_consensus_range_mps),
-        "CNS_PERCENTAGE_VERTICAL": _fmt(context.retrieval.vertical_consensus_percentage),
-        "SNR_THRESHOLD_VERTICAL": _fmt(context.retrieval.vertical_snr_threshold_db),
-        "VERSION": context.processing_version,
-        "NC_TITLE": context.product.title,
-        "NC_INSTITUTION": context.product.institution,
-        "NC_SITE_LOCATION": context.product.site_location,
-        "NC_SOURCE": context.product.source,
-        "NC_INSTRUMENT_TYPE": context.instrument.instrument_type,
-        "NC_INSTRUMENT_MODE": context.scan_type,
-        "NC_INSTRUMENT_CONTACT": context.instrument.contact or "N/A",
-        "NC_INSTRUMENT_ID": context.instrument.instrument_id or "N/A",
-        "NC_INSTRUMENT_SERIAL_NUMBER": context.instrument.instrument_serial_number,
-        "NC_INSTRUMENT_FIRMWARE_VERSION": context.instrument.firmware_version or "N/A",
-        "NC_CONVENTIONS": context.product.conventions,
-        "NC_DATA_POLICY": context.product.data_policy,
-        "NC_COMMENTS": context.product.comments,
-        "NC_HISTORY": "Processed by lidar_wind_toolbox",
-        "NC_WIGOS_STATION_ID": context.product.wigos_station_id or "N/A",
-        "NC_WMO_ID": context.product.wmo_id or "N/A",
-        "NC_PI_ID": context.product.principal_investigator or "N/A",
-    }
 
 
 def _legacy_reader_reference_config(

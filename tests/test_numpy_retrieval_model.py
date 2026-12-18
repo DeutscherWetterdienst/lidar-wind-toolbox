@@ -52,26 +52,6 @@ def test_time_grid_uses_array_bin_assignments() -> None:
     assert grid.timestamps.shape == (48,)
 
 
-def test_legacy_parameters_are_typed() -> None:
-    parameters = RetrievalParameters.from_legacy_config(
-        {
-            "NUMBER_OF_DIRECTIONS": "5",
-            "AVG_MIN": "10",
-            "CNS_RANGE": "3",
-            "CNS_PERCENTAGE": "60",
-            "SNR_THRESHOLD": "0",
-            "N_VRAD_THRESHOLD": "4",
-            "CN_THRESHOLD": "100",
-            "R2_THRESHOLD": "0.95",
-            "EX_AZI": "10, 20",
-        },
-        gates=2,
-    )
-    assert parameters.number_of_directions == 5
-    assert parameters.averaging_minutes == 10
-    assert parameters.excluded_azimuths_degree == (10.0, 20.0)
-
-
 def test_wind_retrieval_result_owns_and_records_output_arrays() -> None:
     result = WindRetrievalResult(
         time=np.array([1, 2]),

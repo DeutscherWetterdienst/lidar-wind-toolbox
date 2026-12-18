@@ -74,41 +74,6 @@ def windcube_scan(dataset: xr.Dataset) -> LidarScan:
     )
 
 
-def result_to_xarray(
-    result: WindRetrievalResult,
-    config: dict[str, str],
-    *,
-    latitude: float | None = None,
-    longitude: float | None = None,
-    altitude: float | None = None,
-    wavelength: float | None = None,
-) -> xr.Dataset:
-    """Adapt a legacy config and include its provenance in the output."""
-    if latitude is None and "SYSTEM_LATITUDE" in config:
-        latitude = float(config["SYSTEM_LATITUDE"])
-    if longitude is None and "SYSTEM_LONGITUDE" in config:
-        longitude = float(config["SYSTEM_LONGITUDE"])
-    if altitude is None and "SYSTEM_ALTITUDE" in config:
-        altitude = float(config["SYSTEM_ALTITUDE"])
-    if wavelength is None and "SYSTEM_WAVELENGTH" in config:
-        wavelength = float(config["SYSTEM_WAVELENGTH"])
-    dataset = wind_result_to_xarray(
-        result,
-        blindzone_gates=int(config.get("BLINDZONE_GATES", 0)),
-        include_snr=config.get("EXPERIMENTAL_WIND_RETRIEVAL", "0") == "1",
-        latitude=latitude,
-        longitude=longitude,
-        altitude=altitude,
-        wavelength=wavelength,
-    )
-    dataset["config"] = xr.DataArray(
-        "".join(f"{key}={value}\n" for key, value in config.items()),
-        attrs={"standard_name": "configuration_file"},
-    )
-    dataset.attrs["File_Configuration"] = dataset["config"].item()
-    return dataset
-
-
 def wind_result_to_xarray(
     result: WindRetrievalResult,
     *,

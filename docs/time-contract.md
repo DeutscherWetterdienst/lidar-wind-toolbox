@@ -18,4 +18,4 @@ The VAD array calculation and the Stare Level-2 in-memory product return bin tim
 
 The separate `build_processing_intervals` helper may return a shorter final interval. A VAD retrieval window currently requires an exact multiple of the averaging interval, so a shorter interval cannot be passed through unchanged.
 
-The legacy config-based VAD adapters retain their compatibility behavior except that ambiguous aware-bound-plus-offset input is rejected. Stare's change from `(start, end]` bins and midpoint labels to this contract also changes wind interpolation and potentially the results; scientific validation of the updated retrieval remains open.
+Stare's change from `(start, end]` bins and midpoint labels to this contract also changes wind interpolation and potentially the results; scientific validation of the updated retrieval remains open.
