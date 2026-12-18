@@ -1,6 +1,6 @@
 # Domain calculation tests: review notes
 
-Run `uv run pytest tests/domain/calculation`. These small synthetic examples make the expected behavior explicit; they are regression tests, not independent scientific validation. In particular, the known discrepancies in quality flags between current and older products remain open.
+Run `uv run pytest tests/domain/calculation`. These small synthetic examples make the expected behavior explicit; they are regression tests, not independent scientific validation. The supplied reference products now agree on overall wind quality; component flags and masking still differ.
 
 | Tests | Assumptions for scientific review |
 | --- | --- |

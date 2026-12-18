@@ -1,5 +1,10 @@
 # Development changelog
 
+## Restore wind quality condition-number convention
+
+- Compute the condition number from the full geometry normalized by column before selecting valid beams, matching the historical reference convention. A zero geometry column produces an infinite condition number and fails the quality threshold.
+- This changes `cn`, `qwind`, and the component flags derived from it; calculated wind vectors are unchanged. Both supplied VAD integration fixtures now match reference `qwind` and finite reference `cn`. Scientific review remains open, as do component-flag and bad-value masking differences.
+
 ## Stare file processing and quicklooks
 
 - Replace the config-based Stare daily runner with `run_stare_files`, which takes typed settings and explicit paths. Existing Python callers must migrate.
