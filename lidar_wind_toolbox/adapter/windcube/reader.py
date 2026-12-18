@@ -45,7 +45,7 @@ def read_wcsradial(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset 
         wavelength_m=float(confDict["SYSTEM_WAVELENGTH"]),
     )
     settings = WindCubeLevel1ReaderSettings(
-        range_gate_length=int(confDict["RANGE_GATE_LENGTH"]),
+        range_gate_length=float(confDict["RANGE_GATE_LENGTH"]),
         pulse_duration_s=float(confDict["PULS_DURATION"]),
         points_per_gate=int(confDict["NUMBER_OF_GATE_POINTS"]),
         pulses_per_direction=int(confDict["PULSES_PER_DIRECTION"]),

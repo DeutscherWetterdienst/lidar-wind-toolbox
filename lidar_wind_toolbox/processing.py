@@ -8,6 +8,7 @@ import xarray as xr
 
 from lidar_wind_toolbox.adapter.halo.reader import HaloReaderSettings, read_halo_typed
 from lidar_wind_toolbox.adapter.windcube import read_wc_type
+from lidar_wind_toolbox.adapter.windcube.reader import read_wcsradial_typed
 from lidar_wind_toolbox.domain.models import RetrievalMethod, RetrievalParameters
 from lidar_wind_toolbox.exceptions import UnsupportedScanTypeError
 from lidar_wind_toolbox.metadata import add_global_metadata
@@ -59,15 +60,23 @@ def read_windcube_scan_files(
             f"read_windcube_scan_files requires a WindCube context, got {context.instrument.system!r}"
         )
 
-    if context.scan_type != "vad":
+    if context.scan_type not in ("vad", "fixed_vad"):
         raise UnsupportedScanTypeError(
-            f"read_windcube_scan_files currently requires scan_type='vad', got {context.scan_type!r}"
+            f"read_windcube_scan_files requires 'vad' or 'fixed_vad', got {context.scan_type!r}"
         )
 
     if not files:
         raise ValueError("files must not be empty")
 
     sorted_files, _ = sort_scan_files(files, context.instrument.system)
+    if context.scan_type == "fixed_vad":
+        return _combine_fixed_windcube_level1(
+            [path.read_bytes() for path in sorted_files],
+            context,
+            reader_settings,
+            context.window.start,
+            context.window.end,
+        )
     return _combine_windcube_level1(
         [path.read_bytes() for path in sorted_files], context, reader_settings
     )
@@ -83,9 +92,7 @@ def read_windcube_scan_files_bytes(
 ) -> xr.Dataset:
     """Read and normalize WindCube scan files into the internal retrieval dataset."""
 
-    if context.scan_type != "vad" and not (
-        context.instrument.system == "halo" and context.scan_type == "dbs"
-    ):
+    if not _supported_wind_scan(context):
         raise UnsupportedScanTypeError(
             f"unsupported scan type {context.scan_type!r} for {context.instrument.system}"
         )
@@ -94,10 +101,58 @@ def read_windcube_scan_files_bytes(
         raise ValueError("files must not be empty")
 
     window = ProcessingWindow(data_from, data_to)
+    if context.instrument.system == "windcube" and context.scan_type == "fixed_vad":
+        return _combine_fixed_windcube_level1(
+            files, context, reader_settings, window.start, window.end
+        )
     if context.instrument.system == "windcube":
         return _combine_windcube_level1(files, context, reader_settings, window.start, window.end)
 
     return _combine_halo_level1(files, context, reader_settings, window.start, window.end)
+
+
+def _supported_wind_scan(context: ProcessingContext) -> bool:
+    return (
+        context.scan_type == "vad"
+        or (context.instrument.system == "halo" and context.scan_type == "dbs")
+        or (context.instrument.system == "windcube" and context.scan_type == "fixed_vad")
+    )
+
+
+def _combine_fixed_windcube_level1(
+    files: list[bytes],
+    context: ProcessingContext,
+    reader_settings: WindCubeLevel1ReaderSettings,
+    data_from: datetime,
+    data_to: datetime,
+) -> xr.Dataset:
+    datasets = [
+        read_wcsradial_typed(
+            content,
+            instrument=context.instrument,
+            settings=reader_settings,
+            overlapping_gates=reader_settings.overlapping_gates,
+        )
+        for content in files
+    ]
+    readable = [dataset for dataset in datasets if dataset is not False]
+    if not readable:
+        raise ValueError("No readable WindCube input files")
+    normalized = []
+    for dataset in readable:
+        units = dataset.time.attrs["units"]
+        times = xr.coding.times.decode_cf_datetime(np.asarray(dataset.time.data), units)
+        seconds = (
+            np.asarray(times).astype("datetime64[ns]").astype(np.int64).astype(np.float64) / 1e9
+        )
+        normalized.append(dataset.assign_coords(time=("time", seconds)))
+    ds = xr.concat(normalized, dim="time", data_vars="minimal", compat="override", coords="minimal")
+    ds["nqv"].values = ((ds.dv.max() - ds.dv.min()).data / 2).astype("f4")
+    ds["nqf"].values = (2 * ds.nqv.data / context.instrument.wavelength_m).astype("f4")
+    ds["resv"].values = (2 * ds.nqv.data / reader_settings.fft_points).astype("f4")
+    if (ds.delv == -999.0).all():
+        ds = ds.drop_vars(["delv"])
+    return _finalize_level1(ds, context, reader_settings, data_from, data_to)
 
 
 def _combine_windcube_level1(
@@ -138,6 +193,8 @@ def _combine_halo_level1(
         longitude_deg=context.instrument.longitude_deg,
         altitude_m=context.instrument.altitude_m,
         wavelength_m=context.instrument.wavelength_m,
+        overlapping_gates=reader_settings.overlapping_gates,
+        points_per_gate=reader_settings.points_per_gate,
     )
     ds = xr.concat(
         (read_halo_typed(content, settings) for content in files),
@@ -280,9 +337,7 @@ def retrieve_vad(
     #         f"retrieve_windcube_vad requires a WindCube context, got {context.instrument.system!r}"
     #     )
 
-    if context.scan_type != "vad" and not (
-        context.instrument.system == "halo" and context.scan_type == "dbs"
-    ):
+    if not _supported_wind_scan(context):
         raise UnsupportedScanTypeError(
             f"unsupported scan type {context.scan_type!r} for {context.instrument.system}"
         )
@@ -315,9 +370,9 @@ def retrieve_vad(
                 retrieval_input["range"].diff(dim_name).mean().astype(np.float32)
             )
 
-    if context.instrument.system == "halo":
+    if context.instrument.system == "halo" or context.scan_type == "fixed_vad":
         if reader_settings.range_gate_length is None:
-            raise ValueError("Halo retrieval requires a range gate length")
+            raise ValueError("Halo and fixed WindCube retrieval require a range gate length")
         scan = halo_scan(retrieval_input, reader_settings.range_gate_length)
         method = RetrievalMethod.STANDARD_VAD
     else:

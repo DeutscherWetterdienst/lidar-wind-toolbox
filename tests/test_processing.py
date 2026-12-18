@@ -301,6 +301,61 @@ def test_typed_windcube_reader_matches_legacy_data() -> None:
     assert "processing_configuration" in actual.attrs
 
 
+def test_fixed_windcube_processing_uses_relative_time_reference(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+    from datetime import timedelta
+
+    from lidar_wind_toolbox.processing import process_vad_files
+    from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix
+
+    start = datetime(2024, 7, 20, tzinfo=UTC)
+    end = start + timedelta(minutes=30)
+    context = replace(make_context(), window=ProcessingWindow(start, end), scan_type="fixed_vad")
+    settings = replace(make_reader_settings(), range_gate_length=50)
+    azimuth = np.tile([0.0, 90.0, 180.0, 270.0], 4)
+    elevation = np.full(azimuth.shape, 60.0)
+    radial = (build_coordinate_matrix(azimuth, elevation) @ np.array([3.0, 2.0, 0.0]))[:, None]
+    source = xr.Dataset(
+        {
+            "dv": (("time", "range"), radial),
+            "intensity": (("time", "range"), np.full(radial.shape, 2.0)),
+            "beta": (("time", "range"), np.full(radial.shape, 1e-6)),
+            "delv": (("time", "range"), np.full(radial.shape, 0.5)),
+            "azi": ("time", azimuth),
+            "zenith": ("time", 90 - elevation),
+            "range_bnds": (("range", "nv"), [[25.0, 75.0]]),
+            "nqv": 10.0,
+            "nqf": 10.0,
+            "resv": 1.0,
+            "prf": 10000.0,
+            "nsmpl": 10.0,
+        },
+        coords={
+            "time": (
+                "time",
+                np.arange(len(azimuth)) * 5,
+                {"units": "seconds since 2024-07-20 00:00:00"},
+            ),
+            "range": [50.0],
+        },
+    )
+    monkeypatch.setattr(
+        "lidar_wind_toolbox.processing.read_wcsradial_typed",
+        lambda *args, **kwargs: source.copy(deep=True),
+    )
+    level1, level2 = process_vad_files(
+        [b"synthetic"], context=context, reader_settings=settings, data_from=start, data_to=end
+    )
+    assert level1.time.values[0] == start.timestamp()
+    assert level2.time.values[0] == end.timestamp()
+    np.testing.assert_allclose(
+        [level2.u.item(), level2.v.item(), level2.w.item()], [3, 2, 0], atol=1e-4
+    )
+    assert level2.qwind.item() == 1
+
+
 def test_typed_halo_reader_matches_legacy_data() -> None:
     from dataclasses import replace
 

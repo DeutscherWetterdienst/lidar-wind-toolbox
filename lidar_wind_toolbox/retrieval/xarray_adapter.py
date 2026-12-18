@@ -13,7 +13,7 @@ from lidar_wind_toolbox.domain.models import (
 from lidar_wind_toolbox.domain.models.time_values import normalize_time_values
 
 
-def halo_scan(dataset: xr.Dataset, range_gate_length: int) -> LidarScan:
+def halo_scan(dataset: xr.Dataset, range_gate_length: float) -> LidarScan:
     elevation = 90 - np.asarray(dataset["zenith"].data)
     radial = np.asarray(dataset["dv"].data)
 

@@ -21,7 +21,8 @@ from lidar_wind_toolbox.retrieval.geometry import build_coordinate_matrix
 
 
 @pytest.mark.parametrize(
-    "system,scan_type", [("halo", "vad"), ("halo", "dbs"), ("windcube", "vad")]
+    "system,scan_type",
+    [("halo", "vad"), ("halo", "dbs"), ("windcube", "vad"), ("windcube", "fixed_vad")],
 )
 @pytest.mark.parametrize("exclude", [False, True])
 def test_wind_retrieval_with_interleaved_vertical_beams(system, scan_type, exclude) -> None:
@@ -86,7 +87,7 @@ def test_wind_retrieval_with_interleaved_vertical_beams(system, scan_type, exclu
         fft_points=1024,
         range_gate_length=50,
     )
-    if system == "windcube":
+    if system == "windcube" and scan_type == "vad":
         ds = ds.rename({"dv": "radial_wind_speed", "azi": "azimuth", "beta": "relative_beta"})
         ds["elevation"] = ("time", elevation)
         ds["cnr"] = (("time", "range"), np.zeros(radial.shape))

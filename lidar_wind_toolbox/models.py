@@ -137,8 +137,9 @@ class WindCubeLevel1ReaderSettings:
     pulses_per_direction: int
     pulse_repetition_frequency_hz: float
     fft_points: int
-    range_gate_length: int | None = None
+    range_gate_length: float | None = None
     focus_m: float | None = None
+    overlapping_gates: bool = False
 
     def __post_init__(self) -> None:
         if self.pulse_duration_s <= 0:
