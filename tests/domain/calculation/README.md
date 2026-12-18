@@ -2,6 +2,8 @@
 
 Run `uv run pytest tests/domain/calculation`. These small synthetic examples make the expected behavior explicit; they are regression tests, not independent scientific validation. The supplied reference products now agree on overall wind quality; component flags and masking still differ.
 
+The [range contract](../../../docs/range-contract.md) records the radial and vertical coordinate assumptions and questions for review.
+
 | Tests | Assumptions for scientific review |
 | --- | --- |
 | `test_beam_geometry.py` | Elevation is measured above the horizon. At 30°, height and range bounds are multiplied by sin(30°); horizontal scan width is 2 × range × cos(30°). Supplied heights take precedence. |

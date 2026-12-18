@@ -9,7 +9,11 @@ import numpy as np
 
 @dataclass(frozen=True)
 class LidarScan:
-    """Normalized level-1 observations represented exclusively by ndarrays."""
+    """Normalized observations; ranges and bounds are line-of-sight metres.
+
+    ``height_above_instrument``, when supplied, is vertical metres above the
+    instrument. See ``docs/range-contract.md`` for assumptions and open issues.
+    """
 
     time: np.ndarray
     # Coordinates

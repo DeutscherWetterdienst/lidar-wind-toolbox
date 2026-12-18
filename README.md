@@ -55,6 +55,8 @@ for a Python example and the differences from the legacy NRT workflow.
 
 See the [VAD and Stare time contract](docs/time-contract.md) for UTC, timezone-aware
 bounds, bin edges, legacy offsets and timestamp units.
+The [range contract](docs/range-contract.md) describes distance and height
+coordinates and their remaining scientific review questions.
 
 ## Data Levels and Processing Stages
 
