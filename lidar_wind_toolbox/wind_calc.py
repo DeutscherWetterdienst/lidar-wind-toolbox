@@ -118,20 +118,3 @@ def parse_float_list(value):
         return []
 
     return [float(v.strip()) for v in value.split(",") if v.strip() != ""]
-
-
-def set_azi_dir(n_rays, calc_idx, azimuth, idx_valid, confDict):
-    # check for possible constant offset in azimuth
-    if confDict["SCAN_TYPE"].lower() == "csm":
-        azi_offset = 0
-    else:
-        vals, counts = np.unique(np.mod(azimuth, 360 / n_rays), return_counts=True)
-        azi_offset = vals[np.argmax(counts)].round()  # assumed to be an integer
-    # check if each direction contains at least three measurements
-    h, be = np.histogram(
-        np.mod(azimuth[calc_idx[idx_valid]] - azi_offset, 360), bins=2 * n_rays, range=(0, 360)
-    )
-    counts = np.sum(np.r_[h[-1], h[:-1]].reshape(-1, 2), axis=1)  # rotate and sum
-    edges = np.r_[np.r_[be[-2], be[:-2]][::2], be[-2]]  # rotate and skip
-    kk_idx = counts >= 3
-    return np.all(kk_idx), np.arange(0, 360, 360 // n_rays) + azi_offset
