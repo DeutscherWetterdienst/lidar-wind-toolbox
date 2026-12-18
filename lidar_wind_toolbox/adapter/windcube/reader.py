@@ -8,8 +8,8 @@ from lidar_wind_toolbox.adapter.common import (
     NormalizedRadialData,
     build_normalized_radial_dataset,
 )
-from lidar_wind_toolbox.adapter.range_calc import range_calc
 from lidar_wind_toolbox.domain.constants import SPEED_OF_LIGHT
+from lidar_wind_toolbox.models import InstrumentMetadata, WindCubeLevel1ReaderSettings
 from lidar_wind_toolbox.retrieval.uncertainty import calc_sigma_single
 
 
@@ -34,6 +34,43 @@ def read_wc_type(file_content: bytes) -> xr.Dataset | Literal[False]:
 
 
 def read_wcsradial(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset | Literal[False]:
+    """Compatibility adapter for fixed-scan configuration dictionaries."""
+    instrument = InstrumentMetadata(
+        system="windcube",
+        instrument_type="",
+        instrument_serial_number="",
+        latitude_deg=float(confDict["SYSTEM_LATITUDE"]),
+        longitude_deg=float(confDict["SYSTEM_LONGITUDE"]),
+        altitude_m=float(confDict["SYSTEM_ALTITUDE"]),
+        wavelength_m=float(confDict["SYSTEM_WAVELENGTH"]),
+    )
+    settings = WindCubeLevel1ReaderSettings(
+        range_gate_length=int(confDict["RANGE_GATE_LENGTH"]),
+        pulse_duration_s=float(confDict["PULS_DURATION"]),
+        points_per_gate=int(confDict["NUMBER_OF_GATE_POINTS"]),
+        pulses_per_direction=int(confDict["PULSES_PER_DIRECTION"]),
+        pulse_repetition_frequency_hz=float(confDict["PULS_REPETITION_FREQ"]),
+        fft_points=int(confDict["FFT_POINTS"]),
+        focus_m=float(confDict["FOCUS"]),
+    )
+    return read_wcsradial_typed(
+        file_content,
+        instrument=instrument,
+        settings=settings,
+        overlapping_gates=bool(int(confDict.get("OVERLAPPING_GATES", "0"))),
+    )
+
+
+def read_wcsradial_typed(
+    file_content: bytes,
+    *,
+    instrument: InstrumentMetadata,
+    settings: WindCubeLevel1ReaderSettings,
+    overlapping_gates: bool = False,
+) -> xr.Dataset | Literal[False]:
+    """Normalize a fixed WindCube CF-radial scan using explicit settings."""
+    if settings.range_gate_length is None or settings.focus_m is None:
+        raise ValueError("fixed WindCube reader requires range_gate_length and focus_m")
     ## the windcube netCDF l1-files are in cf-radial format
     # this requires a workaround to open to access the radial data,
     # when relying on xarray package alone
@@ -64,8 +101,11 @@ def read_wcsradial(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset 
     if time_reference is None:
         time_reference = ds_tmp.time_reference.data
 
-    range_values = range_calc(ds_tmp.gate_index.data.astype(int), confDict)
-    range_gate_half_width = (np.float32(confDict["PULS_DURATION"]) * SPEED_OF_LIGHT / 4).astype(
+    divisor = settings.points_per_gate if overlapping_gates else 1
+    range_values = (
+        (ds_tmp.gate_index.data.astype(int) / divisor + 0.5) * settings.range_gate_length
+    ).astype("f4")
+    range_gate_half_width = (np.float32(settings.pulse_duration_s) * SPEED_OF_LIGHT / 4).astype(
         "f4"
     )
     range_bounds = np.array(
@@ -80,8 +120,8 @@ def read_wcsradial(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset 
     ## calculate measurement uncertainty
     sigma_tmp = calc_sigma_single(
         ds_tmp.cnr.data,
-        int(confDict["NUMBER_OF_GATE_POINTS"]),
-        int(confDict["PULSES_PER_DIRECTION"]),
+        int(settings.points_per_gate),
+        int(settings.pulses_per_direction),
         (radial_velocity_span / 2).astype("f4"),
         1.316,
     )
@@ -92,11 +132,11 @@ def read_wcsradial(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset 
     time_units = "seconds since {}".format(
         pd.to_datetime(time_reference).strftime("%Y-%m-%d %H:%M:%S")
     )
-    velocity_resolution = (radial_velocity_span / float(confDict["FFT_POINTS"])).astype("f4")
-    nyquist_frequency = (radial_velocity_span / float(confDict["SYSTEM_WAVELENGTH"])).astype("f4")
+    velocity_resolution = (radial_velocity_span / float(settings.fft_points)).astype("f4")
+    nyquist_frequency = (radial_velocity_span / float(instrument.wavelength_m)).astype("f4")
     nyquist_velocity = (radial_velocity_span / 2).astype("f4")
-    sampling_frequency = np.float32(confDict["NUMBER_OF_GATE_POINTS"]) / gate_time_interval
-    frequency_resolution = (sampling_frequency / float(confDict["FFT_POINTS"])).astype("f4")
+    sampling_frequency = np.float32(settings.points_per_gate) / gate_time_interval
+    frequency_resolution = (sampling_frequency / float(settings.fft_points)).astype("f4")
     return build_normalized_radial_dataset(
         NormalizedRadialData(
             radial_velocity=ds_tmp.radial_wind_speed.data,
@@ -110,18 +150,18 @@ def read_wcsradial(file_content: bytes, confDict: dict[str, str]) -> xr.Dataset 
             time_units=time_units,
             range=range_coordinate_values,
             range_bounds=range_bounds.astype("f4"),
-            lat=np.float32(confDict["SYSTEM_LATITUDE"]),
-            lon=np.float32(confDict["SYSTEM_LONGITUDE"]),
-            altitude=np.float32(confDict["SYSTEM_ALTITUDE"]),
-            wavelength=np.float32(confDict["SYSTEM_WAVELENGTH"]),
-            pulse_duration=np.float32(confDict["PULS_DURATION"]),
-            number_of_fft_points=np.float32(confDict["FFT_POINTS"]),
+            lat=np.float32(instrument.latitude_deg),
+            lon=np.float32(instrument.longitude_deg),
+            altitude=np.float32(instrument.altitude_m),
+            wavelength=np.float32(instrument.wavelength_m),
+            pulse_duration=np.float32(settings.pulse_duration_s),
+            number_of_fft_points=np.float32(settings.fft_points),
             number_of_range_gates=np.float32(ds_tmp.dims["range"]),
             range_gate_length=np.float32(ds_tmp.range_gate_length.data),
-            points_per_range_gate=np.float32(confDict["NUMBER_OF_GATE_POINTS"]),
-            pulse_repetition_frequency=np.float32(confDict["PULS_REPETITION_FREQ"]),
-            pulses_per_direction=np.float32(confDict["PULSES_PER_DIRECTION"]),
-            focus=np.float32(confDict["FOCUS"]),
+            points_per_range_gate=np.float32(settings.points_per_gate),
+            pulse_repetition_frequency=np.float32(settings.pulse_repetition_frequency_hz),
+            pulses_per_direction=np.float32(settings.pulses_per_direction),
+            focus=np.float32(settings.focus_m),
             velocity_resolution=velocity_resolution,
             nyquist_frequency=nyquist_frequency,
             nyquist_velocity=nyquist_velocity,
