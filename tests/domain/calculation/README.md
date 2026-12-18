@@ -9,6 +9,7 @@ Run `uv run pytest tests/domain/calculation`. These small synthetic examples mak
 | `test_time_grid.py` | Intervals include their start and exclude their end; output timestamps mark the end. A positive legacy offset of two hours shifts a naive local midnight to 22:00 UTC on the preceding day. Aware bounds are converted to UTC; daylight-saving transitions and invalid local times are tested. |
 | `test_beam_consensus.py` | Four horizontal directions and one vertical direction form five beams. Azimuth exclusions apply after bearing correction. In the example, two nearby velocities outvote one outlier, and insufficient signal leaves a missing beam. Both retrieval methods recover the known wind vector (4, 6, 0) m/s from ideal rays. |
 | `test_quality.py` | A finite speed, minimum beam count, condition number at or below its threshold, and R² at or above its threshold are all required. Exact threshold values pass. |
+| `test_condition_number_conventions.py` | Raw geometry and the historically column-normalized geometry yield different condition numbers. Historical column norms are computed before missing beams are masked. |
 
 Questions:
 
